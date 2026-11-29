@@ -148,7 +148,8 @@ async function onRebuildCatalog() {
         </button>
       </div>
 
-      <div v-if="loading && snapshot" class="progress">
+      <!-- 首次加载与刷新都要能看到进度：前者没有旧快照，旧条件是 loading && snapshot，会静默。 -->
+      <div v-if="loading" class="progress">
         已加载 <b class="num">{{ loaded }}</b> 条 · 第 <b class="num">{{ Math.max(page, 1) }}</b> 页
       </div>
 
