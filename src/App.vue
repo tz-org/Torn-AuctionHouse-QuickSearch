@@ -5,6 +5,7 @@ import VariantA from './prototype/variants/VariantA.vue'
 import VariantB from './prototype/variants/VariantB.vue'
 import VariantC from './prototype/variants/VariantC.vue'
 import { parseVariant, VARIANTS, variantOf, type VariantId } from './prototype/variant'
+import UiToaster from './ui/UiToaster.vue'
 
 const PROTOTYPE_MODE = import.meta.env.DEV
 
@@ -78,6 +79,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       </button>
       <span class="switch-hint num" aria-hidden="true">← →</span>
     </nav>
+
+    <UiToaster />
   </div>
 </template>
 
@@ -91,56 +94,57 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 .proto-strip {
   flex: 0 0 auto;
-  height: 30px;
   display: flex;
   align-items: center;
   gap: 12px;
+  height: 28px;
   padding: 0 14px;
+  border-bottom: 1px solid var(--rule-soft);
   background: var(--ink-2);
-  border-bottom: 1px solid var(--line);
-  font-size: 11px;
   color: var(--bone-3);
+  font-size: 10.5px;
   white-space: nowrap;
 }
 
 .proto-tag {
+  padding: 0 6px;
+  border: 1px solid var(--patina-line);
+  background: var(--patina-dim);
+  color: var(--patina);
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 9px;
   letter-spacing: 0.08em;
-  color: var(--verdigris);
-  border: 1px solid var(--verdigris-line);
-  background: var(--verdigris-dim);
-  padding: 1px 6px;
+  line-height: 16px;
 }
 
 .proto-note {
-  margin: 0;
   display: flex;
   align-items: center;
   gap: 10px;
+  margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .sep {
   width: 1px;
-  height: 10px;
-  background: var(--line);
+  height: 9px;
+  background: var(--rule);
 }
 
 .proto-current {
   margin-left: auto;
   display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  align-items: baseline;
+  gap: 7px;
   color: var(--bone-2);
-  font-size: 11px;
+  font-size: 10.5px;
 }
 
 .proto-current b {
-  font-family: var(--mono);
-  font-size: 10px;
-  color: var(--verdigris);
+  color: var(--patina);
+  font-size: 9.5px;
+  font-weight: 500;
 }
 
 .stage {
@@ -152,18 +156,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 .switcher {
   position: fixed;
   left: 50%;
-  bottom: 12px;
-  transform: translateX(-50%);
+  bottom: 14px;
   z-index: 40;
   display: flex;
   align-items: center;
   gap: 2px;
   padding: 3px;
-  background: rgba(25, 21, 16, 0.94);
-  border: 1px solid var(--line);
-  border-radius: 2px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(8px);
+  border: 1px solid var(--rule-strong);
+  background: rgba(9, 13, 12, 0.94);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(10px);
 }
 
 .switch-item {
@@ -172,37 +174,36 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   gap: 7px;
   height: 30px;
   padding: 0 11px;
-  border-radius: 1px;
   color: var(--bone-3);
-  transition: background 120ms ease, color 120ms ease;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
 .switch-item:hover {
+  background: var(--ink-2);
   color: var(--bone);
-  background: var(--ink-3);
 }
 
 .switch-item.is-active {
-  background: var(--verdigris-dim);
-  color: var(--verdigris);
-  box-shadow: inset 0 0 0 1px var(--verdigris-line);
+  background: var(--patina-dim);
+  box-shadow: inset 0 0 0 1px var(--patina-line);
+  color: var(--patina);
 }
 
 .switch-letter {
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 9.5px;
+  font-weight: 600;
 }
 
 .switch-name {
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
 .switch-hint {
-  font-size: 10px;
-  color: var(--bone-3);
-  padding: 0 8px 0 6px;
-  border-left: 1px solid var(--line);
   margin-left: 2px;
+  padding: 0 8px 0 7px;
+  border-left: 1px solid var(--rule);
+  color: var(--bone-3);
+  font-size: 9px;
 }
 
 @media (max-width: 720px) {

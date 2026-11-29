@@ -1,5 +1,5 @@
 // PROTOTYPE 筛选面板状态：控件真实可交互，但不接任何筛选逻辑。
-// 空值统一用 undefined（el-input-number 的空态）；领域模型里对应的空端是 null。
+// 空值统一用 undefined（数值输入控件的空态）；领域模型里对应的空端是 null。
 import { ref } from 'vue'
 import { BONUS_TYPES, type RarityFilter, type SlotCategory } from './fixture'
 

@@ -2,7 +2,7 @@
 
 ## 项目
 
-Torn 拍卖行筛选器：纯静态 SPA（Vue 3 + TypeScript + Vite + Element Plus）。用户填入自己的 Torn API key，拉取拍卖行在售的武器与护甲，做多维度联合筛选并按结束时间排序，点击行跳回游戏内对应分页。
+Torn 拍卖行筛选器：纯静态 SPA（Vue 3 + TypeScript + Vite）。用户填入自己的 Torn API key，拉取拍卖行在售的武器与护甲，做多维度联合筛选并按结束时间排序，点击行跳回游戏内对应分页。
 
 武器与护甲是**两个独立页面**，共享同一份快照。
 

@@ -111,7 +111,8 @@ Torn 的拍卖行（`amarket.php`）只能逐页翻：每页 10 条、按结束�
 
 ### 技术栈与形态
 
-- Vue 3 + TypeScript + Vite + Element Plus。纯静态构建产物，可托管于任意静态站点服务。
+- Vue 3 + TypeScript + Vite。界面控件自建（`src/ui`：输入、数值、下拉、chips、复选、开关），不引入 UI 组件库——深色主题与紧凑密度需要完全掌控，库的默认外观只会被逐条覆盖。
+- 纯静态构建产物，可托管于任意静态站点服务。
 - 无后端、无代理、无遥测。所有请求直连 `https://api.torn.com/v2`（CORS 已实测放行，`Access-Control-Allow-Origin: *`，预检允许 `Authorization`）。
 
 ### 模块划分
@@ -237,7 +238,7 @@ quality：qualityMin ≤ l.quality ≤ qualityMax（null 端视为无界）
    - 错误码映射：无效 key、权限不足、限流（5）、网络失败
    - 目录补全的分批（> 25 个 id 时拆成多批）
 
-**不写**的测试：Element Plus 组件自身行为、倒计时每秒 tick 的实现、`localStorage` 的浏览器语义（用内存假实现验证读写逻辑即可）。
+**不写**的测试：`src/ui` 控件的视觉细节（只测它们产出的值）、倒计时每秒 tick 的实现、`localStorage` 的浏览器语义（用内存假实现验证读写逻辑即可）。
 
 **先例**：仓库目前没有测试，这是第一批。用 Vitest；组件测试（若写）用 Vue Test Utils，只覆盖「筛选面板产出正确的 `FilterCriteria`」与「表格渲染格式化后的值与跳转 URL」两处。
 

@@ -1,8 +1,7 @@
 <script setup lang="ts">
 // PROTOTYPE 变体 C：主从分栏。
-// 上方漏斗式逐步收窄（名称 → 槽位与 rarity → bonus → quality），下方紧凑列表 + 详情面板。
+// 上方漏斗式逐步收窄（名称 → 槽位与 rarity → bonus → quality），下方紧凑列表 + 拍品详情单。
 import { computed, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
 import {
   BONUS_TYPES,
   COMBAT_STATS,
@@ -27,6 +26,13 @@ import {
 } from '../format'
 import { useFilterPanel } from '../useFilterPanel'
 import { useListingPage } from '../useListingPage'
+import UiChips from '../../ui/UiChips.vue'
+import UiInput from '../../ui/UiInput.vue'
+import UiMultiSelect from '../../ui/UiMultiSelect.vue'
+import UiNumber from '../../ui/UiNumber.vue'
+import UiSelect from '../../ui/UiSelect.vue'
+import UiSwitch from '../../ui/UiSwitch.vue'
+import { notImplemented } from '../../ui/toast'
 
 const { now, kind, showExpired, live, visible, indexById, countOf } = useListingPage()
 const {
@@ -53,21 +59,24 @@ const selected = computed<Listing | null>(
     null,
 )
 const selectedIndex = computed(() =>
-  selected.value ? indexById.value.get(selected.value.id) ?? null : null,
+  selected.value ? (indexById.value.get(selected.value.id) ?? null) : null,
 )
 const selectedPage = computed(() => (selectedIndex.value === null ? null : pageOf(selectedIndex.value)))
 const selectedOffset = computed(() =>
   selectedIndex.value === null ? null : startOffsetOf(selectedIndex.value),
 )
 
+const slotChips = SLOT_OPTIONS.map((slot) => ({ value: slot, label: slot }))
+const rarityChips = RARITY_OPTIONS.map((option) => ({
+  value: option.value,
+  label: option.label,
+  dot: `r-${option.value}`,
+}))
+
 // 护甲没有槽位概念，切过去时清掉武器页的槽位选择。
 watch(kind, (next) => {
   if (next === 'Armor') slotChoice.value = []
 })
-
-function notImplemented(action: string) {
-  ElMessage({ message: `原型：${action}未接入`, type: 'info', grouping: true, duration: 1600 })
-}
 
 /** 列表行里的战斗数值：武器两列合成一格，护甲单值。 */
 function combatText(listing: Listing): string {
@@ -78,25 +87,25 @@ function combatText(listing: Listing): string {
 <template>
   <section class="variant-c">
     <div class="bar">
-      <div class="tabs" role="tablist">
+      <div class="kinds" role="tablist" aria-label="装备分类">
         <button
           v-for="option in KIND_OPTIONS"
           :key="option.value"
           type="button"
-          class="tab"
+          class="kind"
           :class="{ 'is-active': kind === option.value }"
           role="tab"
           :aria-selected="kind === option.value"
           @click="kind = option.value"
         >
           {{ option.label }}
-          <span class="tab-count num">{{ countOf(option.value) }}</span>
+          <span class="kind-count num">{{ countOf(option.value) }}</span>
         </button>
       </div>
       <div class="snapshot">
         <span>数据截至 <b class="num">{{ formatClock(SNAPSHOT_AT) }}</b></span>
-        <span>{{ formatSnapshotAge(now, SNAPSHOT_AT) }}</span>
-        <button type="button" class="ghost" @click="notImplemented('刷新')">刷新</button>
+        <span class="age num">{{ formatSnapshotAge(now, SNAPSHOT_AT) }}</span>
+        <button type="button" class="btn btn-quiet" @click="notImplemented('刷新')">刷新</button>
       </div>
     </div>
 
@@ -104,53 +113,47 @@ function combatText(listing: Listing): string {
       <div class="band band-1">
         <span class="step-no num">1</span>
         <span class="step-label">名称</span>
-        <el-input v-model="nameQuery" size="small" placeholder="名称包含匹配" clearable class="name-input" />
+        <UiInput v-model="nameQuery" class="name-input" placeholder="名称包含匹配" clearable aria-label="名称包含匹配" />
       </div>
 
       <div class="band band-2" :class="{ 'band-2--armor': kind === 'Armor' }">
         <span class="step-no num">2</span>
         <span class="step-label">{{ kind === 'Weapon' ? '槽位与 rarity' : 'rarity' }}</span>
         <template v-if="kind === 'Weapon'">
-          <el-checkbox-group v-model="slotChoice" class="chips">
-            <el-checkbox-button v-for="s in SLOT_OPTIONS" :key="s" :value="s">{{ s }}</el-checkbox-button>
-          </el-checkbox-group>
-          <span class="divider" />
+          <UiChips v-model="slotChoice" :options="slotChips" aria-label="槽位" />
+          <span class="tick" />
         </template>
-        <el-checkbox-group v-model="rarityChoice" class="chips">
-          <el-checkbox-button v-for="opt in RARITY_OPTIONS" :key="opt.value" :value="opt.value">
-            <i class="dot" :class="`r-${opt.value}`" />
-            {{ opt.label }}
-          </el-checkbox-button>
-        </el-checkbox-group>
+        <UiChips v-model="rarityChoice" :options="rarityChips" aria-label="rarity" />
       </div>
 
       <div class="band band-3">
         <span class="step-no num">3</span>
         <span class="step-label">bonus</span>
         <div v-for="(row, index) in bonusConditions" :key="index" class="bonus-row">
-          <el-select v-model="row.type" size="small" placeholder="类型" class="b-type">
-            <el-option v-for="t in typeOptions(index)" :key="t" :label="t" :value="t" />
-          </el-select>
-          <el-input-number v-model="row.min" :controls="false" size="small" placeholder="min" class="b-num" />
+          <UiSelect v-model="row.type" :options="typeOptions(index)" placeholder="类型" searchable class="b-type" />
+          <UiNumber v-model="row.min" placeholder="min" class="b-num" aria-label="bonus 下限" />
           <span class="dash">–</span>
-          <el-input-number v-model="row.max" :controls="false" size="small" placeholder="max" class="b-num" />
-          <button type="button" class="remove" title="移除这一行" @click="removeBonusCondition(index)">×</button>
+          <UiNumber v-model="row.max" placeholder="max" class="b-num" aria-label="bonus 上限" />
+          <button type="button" class="icon-btn" title="移除这一行" @click="removeBonusCondition(index)">×</button>
         </div>
-        <el-button v-if="bonusConditions.length < 2" size="small" class="add" @click="addBonusCondition">
+        <button
+          v-if="bonusConditions.length < 2"
+          type="button"
+          class="btn btn-dashed add"
+          @click="addBonusCondition"
+        >
           + 条件
-        </el-button>
-        <el-select v-model="bonusSet" multiple collapse-tags size="small" placeholder="集合（命中任一）" class="b-set">
-          <el-option v-for="t in BONUS_TYPES" :key="t" :label="t" :value="t" />
-        </el-select>
+        </button>
+        <UiMultiSelect v-model="bonusSet" :options="BONUS_TYPES" placeholder="集合（命中任一）" class="b-set" />
       </div>
 
       <div class="band band-4">
         <span class="step-no num">4</span>
         <span class="step-label">quality</span>
-        <el-input-number v-model="qualityMin" :controls="false" size="small" placeholder="起" class="q-num" />
+        <UiNumber v-model="qualityMin" placeholder="起" class="q-num" aria-label="quality 下限" />
         <span class="dash">–</span>
-        <el-input-number v-model="qualityMax" :controls="false" size="small" placeholder="止" class="q-num" />
-        <button type="button" class="quick" @click="applyQualityAbove100">&gt; 100</button>
+        <UiNumber v-model="qualityMax" placeholder="止" class="q-num" aria-label="quality 上限" />
+        <button type="button" class="btn btn-dashed quick" @click="applyQualityAbove100">&gt; 100</button>
         <span class="funnel-result">
           <b class="num">{{ visible.length }}</b> 条
           <button type="button" class="clear" @click="clearFilters">清空</button>
@@ -162,10 +165,7 @@ function combatText(listing: Listing): string {
       <div class="list-pane" :class="{ 'is-armor': kind === 'Armor' }">
         <div class="list-head">
           <span><b class="num">{{ visible.length }}</b> 条</span>
-          <label class="expired-toggle">
-            <el-switch v-model="showExpired" size="small" />
-            <span>显示已结束</span>
-          </label>
+          <UiSwitch v-model="showExpired" label="显示已结束" />
         </div>
 
         <div class="rows-head">
@@ -201,7 +201,7 @@ function combatText(listing: Listing): string {
 
       <div class="detail-pane">
         <template v-if="selected">
-          <header class="detail-head" :class="{ 'is-expired': selected.endTime <= now }">
+          <header class="docket" :class="{ 'is-expired': selected.endTime <= now }">
             <div class="tags">
               <span class="rarity" :class="`r-${selected.rarity ?? 'none'}`">
                 <i class="dot" />
@@ -209,12 +209,19 @@ function combatText(listing: Listing): string {
               </span>
               <span class="chip">{{ kindLabel(selected.kind) }}</span>
               <span v-if="selected.slot" class="chip num">{{ selected.slot }}</span>
-              <span v-if="selected.endTime <= now" class="chip ended">已结束</span>
+              <span v-if="selected.endTime <= now" class="chip chip-ended">已结束</span>
             </div>
-            <h2>{{ selected.name }}</h2>
-            <div class="ids num">
-              <span>#{{ selected.id }}</span>
-              <span>uid {{ selected.uid }}</span>
+
+            <div class="docket-main">
+              <div class="title-block">
+                <h2>{{ selected.name }}</h2>
+                <p class="ids num">#{{ selected.id }} · uid {{ selected.uid }}</p>
+              </div>
+              <div class="hammer">
+                <span class="k num">price</span>
+                <span class="v num">{{ formatPrice(selected.price) }}</span>
+                <span class="bids num">{{ selected.bids }} bids</span>
+              </div>
             </div>
           </header>
 
@@ -227,36 +234,28 @@ function combatText(listing: Listing): string {
               <span class="k num">quality</span>
               <span class="v num">{{ formatQuality(selected.quality) }}</span>
             </div>
-            <div>
-              <span class="k num">price</span>
-              <span class="v num">{{ formatPrice(selected.price) }}</span>
-            </div>
-            <div>
-              <span class="k num">bids</span>
-              <span class="v num">{{ selected.bids }}</span>
-            </div>
           </div>
 
           <section class="block">
             <h3>bonuses</h3>
             <div v-for="bonus in selected.bonuses" :key="bonus.type" class="bonus-detail">
               <div class="bonus-head">
-                <span class="b-type-name num">{{ bonus.type }}</span>
+                <span class="b-type">{{ bonus.type }}</span>
                 <span class="b-value num">{{ bonus.value }}</span>
               </div>
               <p v-if="bonus.description">{{ bonus.description }}</p>
             </div>
-            <p v-if="!selected.bonuses.length" class="none">该装备没有 bonus，rarity 为 null。</p>
+            <p v-if="!selected.bonuses.length" class="none">该装备没有 bonus。</p>
           </section>
 
           <section class="block">
-            <h3>条目</h3>
+            <h3>交易信息</h3>
             <dl class="meta-grid">
               <div>
                 <dt>卖家</dt>
                 <dd>
                   <a
-                    class="who"
+                    class="who link-quiet"
                     :href="profileUrl(selected.seller.id)"
                     target="_blank"
                     rel="noopener noreferrer"
@@ -272,7 +271,7 @@ function combatText(listing: Listing): string {
                 <dd>
                   <template v-if="selected.buyer">
                     <a
-                      class="who"
+                      class="who link-quiet"
                       :href="profileUrl(selected.buyer.id)"
                       target="_blank"
                       rel="noopener noreferrer"
@@ -293,7 +292,7 @@ function combatText(listing: Listing): string {
                 <dt>剩余</dt>
                 <dd class="num">{{ formatTimeLeft(selected.endTime, now) }}</dd>
               </div>
-              <div>
+              <div class="meta-wide">
                 <dt>跳转偏移</dt>
                 <dd class="num">
                   <template v-if="selectedPage !== null">第 {{ selectedPage }} 页，start={{ selectedOffset }}</template>
@@ -303,17 +302,17 @@ function combatText(listing: Listing): string {
             </dl>
           </section>
 
-          <el-button
-            type="primary"
-            class="jump-primary"
+          <button
+            type="button"
+            class="btn btn-primary jump-primary"
             :disabled="selectedPage === null"
             @click="selectedPage && notImplemented(`跳转到第 ${selectedPage} 页`)"
           >
             <template v-if="selectedPage !== null">跳到游戏内第 {{ selectedPage }} 页</template>
             <template v-else>已结束，无法跳转</template>
-          </el-button>
+          </button>
         </template>
-        <div v-else class="empty">从左侧列表选择条目</div>
+        <div v-else class="empty">在左侧列表选择一条拍卖</div>
       </div>
     </div>
   </section>
@@ -325,47 +324,52 @@ function combatText(listing: Listing): string {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding-bottom: 56px;
+  padding-bottom: 52px;
 }
+
+/* ---------- 顶栏 ---------- */
 
 .bar {
   flex: 0 0 auto;
   display: flex;
-  align-items: center;
-  height: 38px;
+  align-items: stretch;
+  gap: 18px;
+  height: 44px;
   padding: 0 14px;
-  border-bottom: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--rule-soft);
 }
 
-.tabs {
+.kinds {
   display: flex;
-  gap: 2px;
+  gap: 18px;
 }
 
-.tab {
+.kind {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 6px;
-  height: 24px;
-  padding: 0 10px;
-  font-size: 12px;
+  border-bottom: 1px solid transparent;
   color: var(--bone-3);
-  border: 1px solid transparent;
+  font-size: 12.5px;
+  transition: color 120ms ease, border-color 120ms ease;
 }
 
-.tab:hover {
+.kind:hover {
   color: var(--bone);
 }
 
-.tab.is-active {
+.kind.is-active {
+  border-bottom-color: var(--patina);
   color: var(--bone);
-  border-color: var(--line);
-  background: var(--ink-3);
 }
 
-.tab-count {
-  font-size: 10px;
+.kind-count {
+  font-size: 9.5px;
   color: var(--bone-3);
+}
+
+.kind.is-active .kind-count {
+  color: var(--patina);
 }
 
 .snapshot {
@@ -373,8 +377,9 @@ function combatText(listing: Listing): string {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--bone-3);
+  white-space: nowrap;
 }
 
 .snapshot b {
@@ -382,23 +387,12 @@ function combatText(listing: Listing): string {
   font-weight: 400;
 }
 
-.ghost {
-  height: 22px;
-  padding: 0 8px;
-  border: 1px solid var(--line);
-  color: var(--bone-2);
-  font-size: 11px;
-}
-
-.ghost:hover {
-  border-color: var(--verdigris-line);
-  color: var(--verdigris);
-}
+/* ---------- 漏斗：每层比上一层窄，层底线就是收缩的轮廓 ---------- */
 
 .funnel {
   flex: 0 0 auto;
-  padding: 10px 20px 12px;
-  border-bottom: 1px solid var(--line);
+  padding: 10px 22px 12px;
+  border-bottom: 1px solid var(--rule);
   background: var(--ink-2);
 }
 
@@ -406,29 +400,33 @@ function combatText(listing: Listing): string {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 auto;
-  padding: 5px 0;
+  margin: 0;
+  padding: 6px 0;
+}
+
+.band + .band {
+  border-top: 1px solid var(--rule);
 }
 
 .band-1 {
-  max-width: 1060px;
+  max-width: 1080px;
 }
 
 .band-2 {
-  max-width: 860px;
+  max-width: 880px;
 }
 
 .band-2--armor {
-  max-width: 560px;
+  max-width: 540px;
 }
 
 .band-3 {
-  max-width: 660px;
+  max-width: 700px;
   flex-wrap: wrap;
 }
 
 .band-4 {
-  max-width: 470px;
+  max-width: 560px;
 }
 
 .step-no {
@@ -436,17 +434,17 @@ function combatText(listing: Listing): string {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
-  border: 1px solid var(--line);
-  font-size: 9px;
+  width: 17px;
+  height: 17px;
+  border: 1px solid var(--rule);
   color: var(--bone-3);
+  font-size: 9px;
 }
 
 .step-label {
-  flex: 0 0 96px;
-  font-size: 11px;
+  flex: 0 0 84px;
   color: var(--bone-2);
+  font-size: 10.5px;
   white-space: nowrap;
 }
 
@@ -454,26 +452,11 @@ function combatText(listing: Listing): string {
   flex: 1 1 auto;
 }
 
-.chips {
-  display: inline-flex;
-}
-
-.chips :deep(.el-checkbox-button__inner) {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.chips .dot {
-  width: 5px;
-  height: 5px;
-}
-
-.divider {
+.tick {
   width: 1px;
-  height: 16px;
-  background: var(--line);
+  height: 14px;
   margin: 0 2px;
+  background: var(--rule);
 }
 
 .bonus-row {
@@ -487,12 +470,7 @@ function combatText(listing: Listing): string {
 }
 
 .b-num {
-  width: 58px;
-}
-
-.b-num :deep(.el-input__inner),
-.q-num :deep(.el-input__inner) {
-  text-align: center;
+  width: 56px;
 }
 
 .dash {
@@ -500,59 +478,37 @@ function combatText(listing: Listing): string {
   font-size: 11px;
 }
 
-.remove {
-  width: 18px;
-  height: 18px;
-  color: var(--bone-3);
-  font-size: 13px;
-  line-height: 1;
-}
-
-.remove:hover {
-  color: var(--r-red);
-}
-
-.add {
-  border-style: dashed;
-  background: transparent;
-  color: var(--bone-2);
-}
-
 .b-set {
-  width: 220px;
+  width: 208px;
 }
 
 .q-num {
-  width: 56px;
+  width: 55px;
 }
 
 .quick {
-  height: 24px;
   padding: 0 7px;
   font-family: var(--mono);
-  font-size: 10px;
-  color: var(--verdigris);
-  border: 1px solid var(--verdigris-line);
-  background: var(--verdigris-dim);
+  font-size: 9.5px;
 }
 
 .funnel-result {
   margin-left: auto;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 11px;
+  gap: 9px;
   color: var(--bone-3);
+  font-size: 10.5px;
 }
 
 .funnel-result b {
-  font-size: 13px;
   color: var(--bone);
+  font-size: 12.5px;
 }
 
 .clear {
-  font-size: 10px;
   color: var(--bone-3);
+  font-size: 9.5px;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -560,6 +516,8 @@ function combatText(listing: Listing): string {
 .clear:hover {
   color: var(--bone);
 }
+
+/* ---------- 主从分栏 ---------- */
 
 .split {
   flex: 1 1 auto;
@@ -572,7 +530,7 @@ function combatText(listing: Listing): string {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-right: 1px solid var(--line);
+  border-right: 1px solid var(--rule);
 }
 
 .list-head {
@@ -580,41 +538,37 @@ function combatText(listing: Listing): string {
   display: flex;
   align-items: center;
   gap: 14px;
-  height: 30px;
+  height: 31px;
   padding: 0 12px;
-  border-bottom: 1px solid var(--line-soft);
-  font-size: 11px;
+  border-bottom: 1px solid var(--rule-soft);
   color: var(--bone-3);
+  font-size: 10.5px;
 }
 
 .list-head b {
-  font-size: 12px;
   color: var(--bone);
+  font-size: 12px;
 }
 
-.expired-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.list-head .ui-switch {
   margin-left: auto;
-  color: var(--bone-2);
-  cursor: pointer;
 }
 
 .rows-head {
   flex: 0 0 auto;
   display: grid;
-  grid-template-columns: 3px minmax(0, 1fr) 118px 66px 96px 84px;
+  grid-template-columns: 2px minmax(0, 1fr) 118px 64px 96px 82px;
   align-items: center;
-  height: 22px;
-  border-bottom: 1px solid var(--line-soft);
-  font-family: var(--mono);
-  font-size: 9.5px;
+  height: 23px;
+  border-bottom: 1px solid var(--rule-soft);
   color: var(--bone-3);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.03em;
 }
 
 .list-pane.is-armor .rows-head {
-  grid-template-columns: 3px minmax(0, 1fr) 74px 66px 96px 84px;
+  grid-template-columns: 2px minmax(0, 1fr) 74px 64px 96px 82px;
 }
 
 .rows-head > span {
@@ -633,16 +587,17 @@ function combatText(listing: Listing): string {
 
 .row {
   display: grid;
-  grid-template-columns: 3px minmax(0, 1fr) 118px 66px 96px 84px;
+  grid-template-columns: 2px minmax(0, 1fr) 118px 64px 96px 82px;
   align-items: center;
   width: 100%;
   height: 40px;
+  border-bottom: 1px solid var(--rule-soft);
   text-align: left;
-  border-bottom: 1px solid var(--line-soft);
+  transition: background-color 100ms ease;
 }
 
 .list-pane.is-armor .row {
-  grid-template-columns: 3px minmax(0, 1fr) 74px 66px 96px 84px;
+  grid-template-columns: 2px minmax(0, 1fr) 74px 64px 96px 82px;
 }
 
 .row:hover {
@@ -654,44 +609,46 @@ function combatText(listing: Listing): string {
 }
 
 .row.is-selected .row-name {
-  color: var(--verdigris);
-}
-
-.row.is-expired {
-  color: var(--bone-3);
+  color: var(--patina);
 }
 
 .row.is-expired .row-name,
 .row.is-expired .row-s,
 .row.is-expired .row-q,
 .row.is-expired .row-p {
-  opacity: 0.55;
+  opacity: 0.5;
+}
+
+.row.is-expired .row-name {
+  text-decoration: line-through;
+  text-decoration-color: var(--rule-strong);
 }
 
 .row.is-expired .spine {
-  opacity: 0.22;
+  opacity: 0.24;
 }
 
 .spine {
   align-self: stretch;
   background: var(--rarity);
-  opacity: 0.85;
+  opacity: 0.9;
 }
 
 .row-name {
   padding: 0 10px;
-  font-size: 12.5px;
-  color: var(--bone);
-  white-space: nowrap;
   overflow: hidden;
+  color: var(--bone);
+  font-family: var(--serif);
+  font-size: 14px;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sub {
   margin-left: 6px;
-  font-size: 10px;
-  font-style: normal;
   color: var(--bone-3);
+  font-size: 9.5px;
+  font-style: normal;
 }
 
 .row-s,
@@ -699,28 +656,37 @@ function combatText(listing: Listing): string {
 .row-p,
 .row-t {
   padding: 0 8px;
-  text-align: right;
-  font-size: 11px;
   color: var(--bone-2);
+  font-size: 10.5px;
+  text-align: right;
   white-space: nowrap;
 }
 
 .row-s {
-  font-size: 10.5px;
   color: var(--bone-3);
+  font-size: 10px;
 }
 
 .row-q {
   color: var(--bone);
 }
 
+/* ---------- 详情单 ---------- */
+
 .detail-pane {
   min-width: 0;
   overflow: auto;
-  padding: 18px 24px 28px;
+  padding: 20px 26px 30px;
 }
 
-.detail-head .tags {
+/* 详情按文档栏宽排版，别让右对齐的数值飘到屏幕另一头 */
+.docket,
+.figs,
+.block {
+  max-width: 800px;
+}
+
+.docket .tags {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -730,9 +696,9 @@ function combatText(listing: Listing): string {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-family: var(--mono);
-  font-size: 10px;
   color: var(--rarity);
+  font-family: var(--mono);
+  font-size: 9.5px;
 }
 
 .rarity.r-none {
@@ -740,44 +706,90 @@ function combatText(listing: Listing): string {
 }
 
 .chip {
-  font-size: 10px;
-  color: var(--bone-3);
-  border: 1px solid var(--line);
   padding: 1px 6px;
+  border: 1px solid var(--rule);
+  color: var(--bone-3);
+  font-size: 9.5px;
 }
 
-.chip.ended {
+.chip.chip-ended {
+  border-color: var(--rule-strong);
   color: var(--bone-2);
-  border-color: #3a3227;
 }
 
-.detail-head h2 {
-  margin: 8px 0 4px;
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
+.docket-main {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 8px;
+}
+
+.title-block {
+  min-width: 0;
+}
+
+.title-block h2 {
+  margin: 0;
   color: var(--bone);
+  font-family: var(--serif);
+  font-size: 30px;
+  font-weight: 400;
+  letter-spacing: 0.002em;
+  line-height: 1.12;
 }
 
 .ids {
-  display: flex;
-  gap: 14px;
-  font-size: 10px;
+  margin: 6px 0 0;
   color: var(--bone-3);
+  font-size: 9.5px;
 }
 
-.detail-head.is-expired h2,
-.detail-head.is-expired .ids {
+/* 价格是详情单上唯一的大号数字 */
+.hammer {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+  padding-left: 20px;
+  border-left: 1px solid var(--rule-soft);
+}
+
+.hammer .k {
+  color: var(--bone-3);
+  font-size: 9px;
+}
+
+.hammer .v {
+  color: var(--bone);
+  font-size: 24px;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.hammer .bids {
+  color: var(--bone-3);
+  font-size: 9px;
+}
+
+.docket.is-expired .title-block,
+.docket.is-expired .hammer {
   opacity: 0.55;
+}
+
+.docket.is-expired .title-block h2 {
+  text-decoration: line-through;
+  text-decoration-color: var(--rule-strong);
 }
 
 .figs {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  margin: 16px 0 4px;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
+  margin: 18px 0 2px;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
 }
 
 .figs > div {
@@ -785,7 +797,7 @@ function combatText(listing: Listing): string {
   flex-direction: column;
   gap: 3px;
   padding: 10px 0;
-  border-left: 1px solid var(--line-soft);
+  border-left: 1px solid var(--rule-soft);
 }
 
 .figs > div:first-child {
@@ -796,33 +808,43 @@ function combatText(listing: Listing): string {
   padding-left: 16px;
 }
 
-.fig .k,
 .figs .k {
-  font-size: 9.5px;
   color: var(--bone-3);
+  font-size: 9px;
 }
 
 .figs .v {
-  font-size: 17px;
   color: var(--bone);
+  font-size: 17px;
   white-space: nowrap;
 }
 
 .block {
-  margin-top: 20px;
+  margin-top: 22px;
 }
 
 .block h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin: 0 0 8px;
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 500;
   color: var(--bone-3);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
+.block h3::after {
+  content: '';
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--rule-soft);
 }
 
 .bonus-detail {
   padding: 9px 0;
-  border-top: 1px solid var(--line-soft);
+  border-top: 1px solid var(--rule-soft);
 }
 
 .bonus-head {
@@ -832,69 +854,65 @@ function combatText(listing: Listing): string {
   gap: 12px;
 }
 
-.b-type-name {
-  font-size: 13px;
+.b-type {
   color: var(--bone);
+  font-family: var(--mono);
+  font-size: 12px;
 }
 
 .b-value {
-  font-size: 17px;
-  font-weight: 600;
   color: var(--bone);
+  font-size: 17px;
 }
 
 .bonus-detail p {
+  max-width: 64ch;
   margin: 3px 0 0;
-  max-width: 62ch;
-  font-size: 11.5px;
-  line-height: 1.6;
   color: var(--bone-3);
+  font-size: 11px;
+  line-height: 1.65;
 }
 
 .none {
-  font-size: 12px;
   color: var(--bone-3);
+  font-size: 11.5px;
 }
 
 .meta-grid {
-  margin: 0;
   display: grid;
-  gap: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
 }
 
 .meta-grid > div {
-  display: grid;
-  grid-template-columns: 86px minmax(0, 1fr);
-  align-items: baseline;
-  padding: 6px 0;
-  border-top: 1px solid var(--line-soft);
+  padding: 8px 0;
+  border-top: 1px solid var(--rule-soft);
+}
+
+.meta-grid > div:nth-child(even) {
+  padding-left: 16px;
+  border-left: 1px solid var(--rule-soft);
+}
+
+.meta-grid > div.meta-wide {
+  grid-column: 1 / -1;
+  padding-left: 0;
+  border-left: 0;
 }
 
 .meta-grid dt {
-  font-size: 11px;
   color: var(--bone-3);
+  font-size: 9.5px;
 }
 
 .meta-grid dd {
-  margin: 0;
-  font-size: 12px;
+  margin: 3px 0 0;
   color: var(--bone-2);
+  font-size: 12px;
 }
 
 .muted {
   color: var(--bone-3);
-}
-
-.who {
-  color: var(--bone);
-  text-decoration: underline;
-  text-decoration-color: var(--line);
-  text-underline-offset: 2px;
-}
-
-.who:hover {
-  color: var(--verdigris);
-  text-decoration-color: var(--verdigris-line);
 }
 
 .meta-grid dd .muted {
@@ -902,8 +920,10 @@ function combatText(listing: Listing): string {
 }
 
 .jump-primary {
-  margin-top: 22px;
-  min-width: 200px;
+  min-width: 220px;
+  height: 32px;
+  margin-top: 24px;
+  font-size: 12px;
 }
 
 .empty {
@@ -911,8 +931,8 @@ function combatText(listing: Listing): string {
   align-items: center;
   justify-content: center;
   height: 100%;
-  font-size: 12px;
   color: var(--bone-3);
+  font-size: 11.5px;
 }
 
 @media (max-width: 900px) {
@@ -923,12 +943,15 @@ function combatText(listing: Listing): string {
 
   .list-pane {
     border-right: 0;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--rule);
   }
 
   .detail-pane {
-    display: block;
-    padding: 14px 16px 24px;
+    padding: 16px 18px 26px;
+  }
+
+  .title-block h2 {
+    font-size: 24px;
   }
 }
 </style>

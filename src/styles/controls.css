@@ -1,0 +1,539 @@
+/* 自建控件层：26px 统一高度，1px 发丝边，没有圆角也没有投影。
+   所有控件共用这套外观，三个变体只决定把它们摆在哪。 */
+
+/* ---------- 按钮 ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--bone-2);
+  font-size: 11.5px;
+  white-space: nowrap;
+  transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
+}
+
+.btn:hover {
+  border-color: var(--rule-strong);
+  background: var(--ink-2);
+  color: var(--bone);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn-primary {
+  border-color: var(--patina);
+  background: var(--patina);
+  color: #07110e;
+  font-weight: 600;
+}
+
+.btn-primary:hover {
+  border-color: var(--patina-bright);
+  background: var(--patina-bright);
+  color: #07110e;
+}
+
+.btn-primary:active {
+  background: #6aa794;
+}
+
+.btn-primary:disabled {
+  border-color: var(--rule);
+  background: var(--ink-3);
+  color: var(--bone-3);
+  cursor: not-allowed;
+}
+
+.btn-primary:disabled:hover {
+  border-color: var(--rule);
+  background: var(--ink-3);
+  color: var(--bone-3);
+}
+
+.btn-dashed {
+  border-style: dashed;
+  color: var(--bone-3);
+}
+
+.btn-dashed:hover {
+  border-style: dashed;
+  border-color: var(--rule-strong);
+  background: transparent;
+  color: var(--bone);
+}
+
+.btn-quiet {
+  border-color: transparent;
+  color: var(--bone-3);
+}
+
+.btn-quiet:hover {
+  border-color: transparent;
+  background: var(--ink-2);
+  color: var(--bone);
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  color: var(--bone-3);
+  font-size: 13px;
+  line-height: 1;
+}
+
+.icon-btn:hover {
+  color: var(--r-red);
+}
+
+/* 下划线链接：默认压得很低，hover 才亮 */
+.link-quiet {
+  color: var(--bone-2);
+  text-decoration: underline;
+  text-decoration-color: var(--rule-strong);
+  text-underline-offset: 2px;
+  transition: color 120ms ease, text-decoration-color 120ms ease;
+}
+
+.link-quiet:hover {
+  color: var(--patina);
+  text-decoration-color: var(--patina-line);
+}
+
+/* ---------- 文本 / 数字输入 ---------- */
+
+.ui-input,
+.ui-number {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  min-width: 0;
+  border: 1px solid var(--rule);
+  background: var(--ink-2);
+  transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.ui-input:hover,
+.ui-number:hover {
+  border-color: var(--rule-strong);
+}
+
+.ui-input:focus-within,
+.ui-number:focus-within {
+  border-color: var(--patina-line);
+  background: var(--ink);
+  box-shadow: 0 0 0 2px rgba(124, 183, 164, 0.08);
+}
+
+.ui-input > input,
+.ui-number > input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0 8px;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--bone);
+  font: inherit;
+  font-size: 12px;
+}
+
+.ui-number > input {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  text-align: center;
+}
+
+.ui-number > input::-webkit-outer-spin-button,
+.ui-number > input::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.ui-input > input::placeholder,
+.ui-number > input::placeholder {
+  color: var(--bone-3);
+}
+
+.ui-input-clear {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin-right: 2px;
+  color: var(--bone-3);
+  font-size: 12px;
+  line-height: 1;
+}
+
+.ui-input-clear:hover {
+  color: var(--bone);
+}
+
+/* ---------- chips（多选按钮组）：共用边框，读成一排游标 ---------- */
+
+.ui-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+}
+
+.ui-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  margin-right: -1px;
+  padding: 0 8px;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--bone-3);
+  font-size: 11px;
+  white-space: nowrap;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.ui-chip:hover {
+  background: var(--ink-2);
+  color: var(--bone);
+}
+
+.ui-chip.is-on {
+  position: relative;
+  z-index: 1;
+  border-color: var(--patina-line);
+  background: var(--patina-dim);
+  color: var(--patina);
+}
+
+.ui-chip .dot {
+  width: 5px;
+  height: 5px;
+}
+
+/* ---------- 单选 / 多选下拉 ---------- */
+
+.ui-select {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+}
+
+.ui-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--rule);
+  background: var(--ink-2);
+  color: var(--bone);
+  font-size: 11.5px;
+  text-align: left;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.ui-select-trigger:hover {
+  border-color: var(--rule-strong);
+}
+
+.ui-select.is-open .ui-select-trigger {
+  border-color: var(--patina-line);
+  background: var(--ink);
+}
+
+.ui-select-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-select-value.is-empty {
+  color: var(--bone-3);
+}
+
+.ui-select-caret {
+  flex: 0 0 auto;
+  width: 0;
+  height: 0;
+  border-top: 4px solid var(--bone-3);
+  border-right: 3.5px solid transparent;
+  border-left: 3.5px solid transparent;
+  transition: transform 120ms ease;
+}
+
+.ui-select.is-open .ui-select-caret {
+  transform: rotate(180deg);
+}
+
+.ui-select-count {
+  flex: 0 0 auto;
+  padding: 0 4px;
+  border: 1px solid var(--patina-line);
+  color: var(--patina);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  line-height: 14px;
+}
+
+/* 弹层 teleport 到 body，样式必须是全局的 */
+.ui-popover {
+  position: fixed;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--rule-strong);
+  background: #121a17;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.58);
+}
+
+.ui-popover-search {
+  flex: 0 0 auto;
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.ui-popover-search input {
+  width: 100%;
+  height: 28px;
+  padding: 0 9px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--bone);
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+
+.ui-popover-search input::placeholder {
+  color: var(--bone-3);
+}
+
+.ui-popover-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 3px;
+}
+
+.ui-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  height: 24px;
+  padding: 0 7px;
+  color: var(--bone-2);
+  font-size: 11.5px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ui-option:hover,
+.ui-option.is-active {
+  background: var(--ink-3);
+  color: var(--bone);
+}
+
+.ui-option.is-selected {
+  box-shadow: inset 2px 0 0 var(--patina);
+  color: var(--patina);
+}
+
+.ui-option-box {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 11px;
+  height: 11px;
+  border: 1px solid var(--rule-strong);
+  color: transparent;
+}
+
+.ui-option.is-selected .ui-option-box {
+  border-color: var(--patina);
+  background: var(--patina);
+  color: #07110e;
+}
+
+.ui-option-empty {
+  margin: 0;
+  padding: 10px 8px;
+  color: var(--bone-3);
+  font-size: 11.5px;
+}
+
+/* ---------- 复选 ---------- */
+
+.ui-check {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 22px;
+  color: var(--bone-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ui-check:hover {
+  color: var(--bone);
+}
+
+.ui-check input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.ui-check .box {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  border: 1px solid var(--rule-strong);
+  background: var(--ink-2);
+  color: transparent;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.ui-check:hover .box {
+  border-color: var(--bone-3);
+}
+
+.ui-check input:checked + .box {
+  border-color: var(--patina);
+  background: var(--patina);
+  color: #07110e;
+}
+
+.ui-check input:focus-visible + .box {
+  border-color: var(--patina);
+  box-shadow: 0 0 0 2px rgba(124, 183, 164, 0.16);
+}
+
+.ui-check .txt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ui-check .txt.r-yellow,
+.ui-check .txt.r-orange,
+.ui-check .txt.r-red {
+  color: var(--rarity);
+}
+
+.ui-check .txt.r-none {
+  color: var(--bone-3);
+}
+
+/* ---------- 开关 ---------- */
+
+.ui-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--bone-2);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.ui-switch:hover {
+  color: var(--bone);
+}
+
+.ui-switch .track {
+  position: relative;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 14px;
+  border: 1px solid var(--rule);
+  background: var(--ink-3);
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.ui-switch .thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 8px;
+  height: 8px;
+  background: var(--bone-3);
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+
+.ui-switch[aria-checked='true'] .track {
+  border-color: var(--patina-line);
+  background: var(--patina-dim);
+}
+
+.ui-switch[aria-checked='true'] .thumb {
+  background: var(--patina);
+  transform: translateX(12px);
+}
+
+.ui-switch:focus-visible {
+  outline: none;
+}
+
+.ui-switch:focus-visible .track {
+  border-color: var(--patina);
+  box-shadow: 0 0 0 2px rgba(124, 183, 164, 0.16);
+}
+
+/* ---------- 轻提示 ---------- */
+
+.ui-toaster {
+  position: fixed;
+  left: 50%;
+  bottom: 58px;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.ui-toast {
+  padding: 6px 12px;
+  border: 1px solid var(--rule-strong);
+  background: #121a17;
+  color: var(--bone-2);
+  font-size: 11.5px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+}
+
+.toast-enter-active,
+.toast-leave-active {
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+.toast-enter-from,
+.toast-leave-to {
+  opacity: 0;
+  transform: translateY(4px);
+}
