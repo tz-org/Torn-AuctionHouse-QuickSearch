@@ -3,13 +3,15 @@
 // 维度：名称、槽位、rarity、quality、bonus 条件与 bonus 集合。
 import { computed } from 'vue'
 import { bonusTypeOptions, emptyBonusCondition, MAX_BONUS_CONDITIONS, setBonusConditionType } from '../domain/bonusConditions'
-import type { BonusCondition, FilterCriteria, Rarity, RarityFilter, SlotCategory } from '../domain/types'
+import type { BonusCondition, FilterCriteria, Kind, Rarity, RarityFilter, SlotCategory } from '../domain/types'
 import UiChips from '../ui/UiChips.vue'
 import UiMultiSelect from '../ui/UiMultiSelect.vue'
 import UiNumber from '../ui/UiNumber.vue'
 import UiSelect from '../ui/UiSelect.vue'
 
 const props = defineProps<{
+  /** 当前页面类别：护甲没有槽位概念，也不暴露只为槽位服务的目录入口。 */
+  kind: Kind
   modelValue: FilterCriteria
   /** 候选名称来自当前快照，去重排序后传入。 */
   nameOptions: string[]
@@ -33,6 +35,9 @@ const SLOT_OPTIONS: Array<{ value: SlotCategory; label: string }> = [
   { value: 'Secondary', label: 'Secondary' },
   { value: 'Melee', label: 'Melee' },
 ]
+
+/** 护甲按 kind 隐藏槽位与目录相关入口：它们的唯一用途是武器槽位归属。 */
+const showsSlotControls = computed(() => props.kind === 'Weapon')
 
 /** 领域层的 null（没有 bonus）在 UI 里用 'none' 表示，值域见 RarityFilter。 */
 const RARITY_OPTIONS: Array<{ value: RarityFilter; label: string; dot: string }> = [
@@ -143,7 +148,7 @@ const activeCount = computed(
       </div>
     </div>
 
-    <div class="field">
+    <div v-if="showsSlotControls" class="field">
       <span class="label">槽位</span>
       <UiChips
         v-model="slots"
@@ -244,6 +249,7 @@ const activeCount = computed(
         清空
       </button>
       <button
+        v-if="showsSlotControls"
         type="button"
         class="btn btn-quiet"
         :disabled="rebuilding"
@@ -254,7 +260,7 @@ const activeCount = computed(
       </button>
     </div>
 
-    <p v-if="catalogError" class="error" role="alert">
+    <p v-if="catalogError && showsSlotControls" class="error" role="alert">
       物品目录加载失败（{{ catalogError }}），点「重建目录」重试。
     </p>
   </div>

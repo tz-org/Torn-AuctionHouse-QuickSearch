@@ -149,3 +149,36 @@ describe('跳转目标', () => {
     expect(targets.get(20)?.url).toBe('https://www.torn.com/amarket.php#itemtab=armor&start=0')
   })
 })
+
+describe('护甲页偏移独立', () => {
+  const now = 20_000
+
+  it('混入大量武器条目时，护甲仍按自身升序从 0 起算', () => {
+    const weapons = Array.from({ length: 25 }, (_, i) => listing(1000 + i, now + 100 + i, 'Weapon'))
+    const armors = Array.from({ length: 12 }, (_, i) => listing(2000 + i, now + 100 + i, 'Armor'))
+    // 把护甲打散混进武器里，确保没有按数组位置计算。
+    const mixed = [...weapons.slice(0, 7), ...armors.slice(0, 6), ...weapons.slice(7), ...armors.slice(6)]
+
+    const targets = jumpTargetsOf(mixed, now)
+    // 护甲下标 0..9 → 第 1 页；下标 10 → 第 2 页，start=10。
+    expect(targets.get(2000)).toMatchObject({ page: 1, startOffset: 0 })
+    expect(targets.get(2009)).toMatchObject({ page: 1, startOffset: 0 })
+    expect(targets.get(2010)).toMatchObject({ page: 2, startOffset: 10 })
+    expect(targets.get(2010)?.url).toBe('https://www.torn.com/amarket.php#itemtab=armor&start=10')
+    // 武器自己的第 25 条（下标 24）→ 第 3 页。
+    expect(targets.get(1024)).toMatchObject({ page: 3, startOffset: 20 })
+    expect(targets.get(1024)?.url).toBe('https://www.torn.com/amarket.php#itemtab=weapons&start=20')
+  })
+
+  it('护甲条目全部已结束时没有可跳转目标，武器不受影响', () => {
+    const mixed = [
+      listing(1, now - 100, 'Armor'),
+      listing(2, now + 100, 'Armor'),
+      listing(3, now + 200, 'Weapon'),
+    ]
+    const targets = jumpTargetsOf(mixed, now)
+    expect(targets.has(1)).toBe(false)
+    expect(targets.get(2)).toMatchObject({ page: 1, startOffset: 0 })
+    expect(targets.get(3)).toMatchObject({ page: 1, startOffset: 0 })
+  })
+})
