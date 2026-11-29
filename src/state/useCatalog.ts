@@ -3,7 +3,7 @@ import { ref, shallowRef, type Ref, type ShallowRef } from 'vue'
 import { createApiClient } from '../api/client'
 import { ApiError } from '../api/errors'
 import { toCatalog, type Catalog, type CatalogEntry } from '../domain/catalog'
-import type { Listing, SlotCategory } from '../domain/types'
+import { SLOT_CATEGORIES, type Listing, type SlotCategory } from '../domain/types'
 
 /** 存储键与结构版本由架构约定固定；版本不匹配即整库重建。 */
 export const CATALOG_STORAGE_KEY = 'tah.catalog'
@@ -25,6 +25,10 @@ export interface CatalogState {
   catalog: ShallowRef<Catalog>
   /** 目录可用（槽位筛选才有意义）。重建期间为 false。 */
   ready: Ref<boolean>
+  /** 快照里每个武器 itemId 都已收录槽位；不完整时槽位筛选必须禁用并说明原因。 */
+  complete: Ref<boolean>
+  /** 快照里出现但目录未收录（补全失败或尚未补）的武器 itemId 数，去重后计数。 */
+  missingCount: Ref<number>
   loading: Ref<boolean>
   error: Ref<ApiError | null>
   /** 首次需要时加载；随后补齐快照里目录不认识的武器 itemId。 */
@@ -33,7 +37,7 @@ export interface CatalogState {
   rebuild: (key: string) => Promise<void>
 }
 
-const SLOT_VALUES = new Set<string>(['Primary', 'Secondary', 'Melee', 'Temporary'])
+const SLOT_VALUES = new Set<string>(SLOT_CATEGORIES)
 
 function defaultStore(): CatalogStore | null {
   return typeof localStorage === 'undefined' ? null : localStorage
@@ -106,6 +110,8 @@ export function useCatalog(
 
   const catalog = shallowRef<Catalog>(new Map())
   const ready = ref(false)
+  const complete = ref(false)
+  const missingCount = ref(0)
   const loading = ref(false)
   const error = ref<ApiError | null>(null)
 
@@ -113,10 +119,30 @@ export function useCatalog(
   let cacheChecked = false
   /** 本会话已经请求过、但服务端没回来的 id，避免每次快照刷新都重问。 */
   const requested = new Set<number>()
+  /** 最近一次 ensure 传入的快照条目，用于重建/补全后重新计算完整性。 */
+  let lastListings: Listing[] = []
+
+  /** 快照里出现、但目录还没有槽位归属的武器 itemId（去重）。 */
+  function missingWeaponIds(listings: Listing[]): number[] {
+    const missing = new Set<number>()
+    for (const listing of listings) {
+      if (listing.kind !== 'Weapon') continue
+      if (catalog.value.has(listing.itemId)) continue
+      missing.add(listing.itemId)
+    }
+    return [...missing]
+  }
+
+  /** ready 只说明目录非空；完整还要求快照里的每个武器 itemId 都收录了。 */
+  function refreshCompleteness(): void {
+    missingCount.value = missingWeaponIds(lastListings).length
+    complete.value = ready.value && missingCount.value === 0
+  }
 
   function adopt(entries: CatalogEntry[]): void {
     catalog.value = toCatalog(entries)
     ready.value = entries.length > 0
+    refreshCompleteness()
   }
 
   function persist(): void {
@@ -147,7 +173,7 @@ export function useCatalog(
     }
   }
 
-  async function complete(key: string, ids: number[]): Promise<void> {
+  async function fillMissing(key: string, ids: number[]): Promise<void> {
     loading.value = true
     error.value = null
     try {
@@ -161,9 +187,10 @@ export function useCatalog(
       ready.value = true
       persist()
     } catch (caught) {
-      // 补全失败不影响已有目录与列表。
+      // 补全失败不影响已有目录与列表，但完整性会因此为 false（见 finally）。
       error.value = toApiError(caught)
     } finally {
+      refreshCompleteness()
       loading.value = false
     }
   }
@@ -183,7 +210,12 @@ export function useCatalog(
   }
 
   async function ensure(key: string, listings: Listing[]): Promise<void> {
-    if (loading.value) return
+    if (loading.value) {
+      // 加载/补全进行中：记下最新快照，等本轮结束时的 refreshCompleteness 使用。
+      lastListings = listings
+      return
+    }
+    lastListings = listings
 
     if (!cacheChecked) {
       cacheChecked = true
@@ -197,9 +229,12 @@ export function useCatalog(
       if (!ready.value) return
     }
 
+    // 快照可能换了：先按最新条目重算完整性，再决定是否还要补 id。
+    refreshCompleteness()
+
     const unknown = unknownWeaponIds(listings)
     if (unknown.length === 0 || !key) return
-    await complete(key, unknown)
+    await fillMissing(key, unknown)
   }
 
   async function rebuild(key: string): Promise<void> {
@@ -228,9 +263,10 @@ export function useCatalog(
       catalog.value = previous
       ready.value = wasReady
     } finally {
+      refreshCompleteness()
       loading.value = false
     }
   }
 
-  return { catalog, ready, loading, error, ensure, rebuild }
+  return { catalog, ready, complete, missingCount, loading, error, ensure, rebuild }
 }
