@@ -79,6 +79,134 @@ describe('筛选：槽位', () => {
   })
 })
 
+describe('筛选：bonus 条件', () => {
+  /** 双 bonus 物品：两条类型不同，这是游戏规则。 */
+  const dual = listing({
+    bonuses: [
+      { type: 'Quicken', value: 63 },
+      { type: 'Blood Lust', value: 12 },
+    ],
+  })
+
+  it('单行条件命中双 bonus 物品的其中一条即通过', () => {
+    expect(matches(dual, criteria({ bonusConditions: [{ type: 'Quicken', min: 50, max: null }] }))).toBe(true)
+    expect(matches(dual, criteria({ bonusConditions: [{ type: 'Quicken', min: 70, max: null }] }))).toBe(false)
+    expect(matches(dual, criteria({ bonusConditions: [{ type: 'Plunder', min: null, max: null }] }))).toBe(false)
+  })
+
+  it('两行条件要求各有一条匹配', () => {
+    const both = criteria({
+      bonusConditions: [
+        { type: 'Quicken', min: 50, max: null },
+        { type: 'Blood Lust', min: null, max: null },
+      ],
+    })
+    expect(matches(dual, both)).toBe(true)
+
+    const missing = criteria({
+      bonusConditions: [
+        { type: 'Quicken', min: 50, max: null },
+        { type: 'Plunder', min: null, max: null },
+      ],
+    })
+    expect(matches(dual, missing)).toBe(false)
+  })
+
+  it('两行不同类型不会争抢同一条 bonus：只有一条 bonus 时两行条件不通过', () => {
+    const single = listing({ bonuses: [{ type: 'Quicken', value: 63 }] })
+    const twoRows = criteria({
+      bonusConditions: [
+        { type: 'Quicken', min: null, max: null },
+        { type: 'Blood Lust', min: null, max: null },
+      ],
+    })
+    expect(matches(single, twoRows)).toBe(false)
+  })
+
+  it('数值区间两端可留空：只约束一侧', () => {
+    const quicken = criteria({ bonusConditions: [{ type: 'Quicken', min: null, max: null }] })
+    expect(matches(dual, quicken)).toBe(true)
+
+    const atLeast = criteria({ bonusConditions: [{ type: 'Quicken', min: 63, max: null }] })
+    expect(matches(dual, atLeast)).toBe(true)
+
+    const atMost = criteria({ bonusConditions: [{ type: 'Quicken', min: null, max: 63 }] })
+    expect(matches(dual, atMost)).toBe(true)
+
+    const closed = criteria({ bonusConditions: [{ type: 'Quicken', min: 50, max: 60 }] })
+    expect(matches(dual, closed)).toBe(false)
+  })
+
+  it('type 为空的条件行视为未填，不参与判定', () => {
+    const blankRow = criteria({
+      bonusConditions: [{ type: '', min: 100, max: null }],
+    })
+    const noBonuses = listing({ bonuses: [] })
+    expect(matches(noBonuses, blankRow)).toBe(true)
+    expect(matches(dual, blankRow)).toBe(true)
+
+    // 空行与已填行共存时，只有已填行生效。
+    const mixed = criteria({
+      bonusConditions: [
+        { type: '', min: null, max: null },
+        { type: 'Plunder', min: null, max: null },
+      ],
+    })
+    expect(matches(dual, mixed)).toBe(false)
+  })
+})
+
+describe('筛选：bonus 集合条件', () => {
+  const dual = listing({
+    bonuses: [
+      { type: 'Quicken', value: 63 },
+      { type: 'Blood Lust', value: 12 },
+    ],
+  })
+
+  it('集合为空时放行', () => {
+    expect(matches(listing({ bonuses: [] }), criteria({ bonusSet: [] }))).toBe(true)
+  })
+
+  it('命中集合中任意一个类型即通过', () => {
+    expect(matches(dual, criteria({ bonusSet: ['Quicken', 'Plunder'] }))).toBe(true)
+    expect(matches(dual, criteria({ bonusSet: ['Blood Lust'] }))).toBe(true)
+  })
+
+  it('一条都不命中则拒绝', () => {
+    expect(matches(dual, criteria({ bonusSet: ['Plunder', 'Stun'] }))).toBe(false)
+    expect(matches(listing({ bonuses: [] }), criteria({ bonusSet: ['Quicken'] }))).toBe(false)
+  })
+
+  it('集合条件不约束数值：只要类型在集合里就通过', () => {
+    expect(matches(listing({ bonuses: [{ type: 'Quicken', value: 1 }] }), criteria({ bonusSet: ['Quicken'] }))).toBe(true)
+  })
+
+  it('与精确条件之间是 AND', () => {
+    const setOnly = criteria({ bonusSet: ['Blood Lust'] })
+    const both = criteria({
+      bonusSet: ['Blood Lust'],
+      bonusConditions: [{ type: 'Quicken', min: 50, max: null }],
+    })
+    expect(matches(dual, setOnly)).toBe(true)
+    expect(matches(dual, both)).toBe(true)
+
+    // 精确条件不满足时，集合命中也不能放行。
+    const strict = criteria({
+      bonusSet: ['Blood Lust'],
+      bonusConditions: [{ type: 'Quicken', min: 90, max: null }],
+    })
+    expect(matches(dual, strict)).toBe(false)
+
+    // 集合不满足时，精确条件命中也不能放行。
+    const outsideSet = criteria({
+      bonusSet: ['Plunder'],
+      bonusConditions: [{ type: 'Quicken', min: 50, max: null }],
+    })
+    expect(matches(dual, outsideSet)).toBe(false)
+  })
+})
+
 describe('筛选：维度之间 AND', () => {
   it('名称与槽位都命中才放行', () => {
     const axe = listing({ name: 'Axe', slot: 'Primary' })
