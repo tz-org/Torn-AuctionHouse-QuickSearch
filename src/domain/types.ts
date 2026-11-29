@@ -1,7 +1,9 @@
 // 领域类型：与 spec 的「数据契约」逐字对应，纯类型、无依赖。
 export type Rarity = 'yellow' | 'orange' | 'red' | null
 export type RarityFilter = 'yellow' | 'orange' | 'red' | 'none'
-export type SlotCategory = 'Primary' | 'Secondary' | 'Melee' | 'Temporary'
+/** 槽位枚举的单一真相源；类型与运行时校验都从这里派生。 */
+export const SLOT_CATEGORIES = ['Primary', 'Secondary', 'Melee', 'Temporary'] as const
+export type SlotCategory = (typeof SLOT_CATEGORIES)[number]
 export type Kind = 'Weapon' | 'Armor'
 export type CombatStat = 'damage' | 'accuracy' | 'armor'
 

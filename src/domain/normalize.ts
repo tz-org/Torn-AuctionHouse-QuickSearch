@@ -1,5 +1,5 @@
 // 原始响应 → 领域条目。纯函数，只做边界校验与字段改名。
-import type { CombatStats, Kind, Listing, Rarity } from './types'
+import type { CombatStats, Kind, Listing, PlayerRef, Rarity } from './types'
 
 /** 列表响应里的 bonus：title 是类型名，value 是数值。 */
 export interface RawBonus {
@@ -52,7 +52,7 @@ function numberOrNull(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
-function normalizePlayer(player: RawListing['seller']): { id: number; name: string } | null {
+function normalizePlayer(player: RawListing['seller']): PlayerRef | null {
   if (!player || typeof player.id !== 'number' || player.id <= 0) return null
   return { id: player.id, name: player.name ?? '' }
 }

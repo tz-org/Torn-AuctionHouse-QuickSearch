@@ -55,12 +55,6 @@ export function formatSnapshotAge(now: number, snapshotAt: number): string {
   return `${Math.floor(hours / 24)} 天前`
 }
 
-/** 绝对时刻：本地时区 月-日 时:分。 */
-export function formatClock(unixSeconds: number): string {
-  const d = new Date(unixSeconds * 1000)
-  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-
 /** 页头「数据截至 HH:MM」用的短时刻，本地时区。 */
 export function formatTimeOfDay(unixSeconds: number): string {
   const d = new Date(unixSeconds * 1000)

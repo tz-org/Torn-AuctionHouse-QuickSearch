@@ -2,7 +2,7 @@
 import type { CatalogEntry } from '../domain/catalog'
 import { normalizeListings, type RawListing } from '../domain/normalize'
 import { sortByEndTime } from '../domain/jump'
-import type { Listing, SlotCategory, Snapshot } from '../domain/types'
+import { SLOT_CATEGORIES, type Listing, type SlotCategory, type Snapshot } from '../domain/types'
 import { API_ERROR_MESSAGES, ApiError, errorKindOfCode, type ApiErrorKind } from './errors'
 
 export const API_BASE = 'https://api.torn.com/v2'
@@ -11,13 +11,11 @@ const AUCTIONHOUSE_URL = `${API_BASE}/market/auctionhouse?cat=ongoing&limit=100&
 const AUCTIONHOUSE_PROBE_URL = `${API_BASE}/market/auctionhouse?cat=ongoing&limit=1&sort=ASC`
 
 /** 目录按类目逐次拉取：`cat=All` 的 details 为 null，拿不到槽位。 */
-const CATALOG_CATEGORIES = ['Primary', 'Secondary', 'Melee', 'Temporary', 'Armor'] as const
+const CATALOG_CATEGORIES = [...SLOT_CATEGORIES, 'Armor'] as const
 /** `/torn/{ids}/items` 单次最多 25 个 id。 */
 const ITEMS_BATCH_SIZE = 25
 
-const SLOTS = new Set<string>(['Primary', 'Secondary', 'Melee', 'Temporary'])
-
-export type { CatalogEntry }
+const SLOTS = new Set<string>(SLOT_CATEGORIES)
 
 export interface ApiClient {
   /** 跟随 _metadata.links.next 拉完所有页，返回去重、升序的 Snapshot。 */

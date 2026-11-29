@@ -3,7 +3,15 @@
 // 维度：名称、槽位、rarity、quality、bonus 条件与 bonus 集合。
 import { computed } from 'vue'
 import { bonusTypeOptions, emptyBonusCondition, MAX_BONUS_CONDITIONS, setBonusConditionType } from '../domain/bonusConditions'
-import type { BonusCondition, FilterCriteria, Kind, Rarity, RarityFilter, SlotCategory } from '../domain/types'
+import {
+  SLOT_CATEGORIES,
+  type BonusCondition,
+  type FilterCriteria,
+  type Kind,
+  type Rarity,
+  type RarityFilter,
+  type SlotCategory,
+} from '../domain/types'
 import UiChips from '../ui/UiChips.vue'
 import UiMultiSelect from '../ui/UiMultiSelect.vue'
 import UiNumber from '../ui/UiNumber.vue'
@@ -30,11 +38,9 @@ const emit = defineEmits<{
 }>()
 
 /** Temporary 留在数据模型里，但默认不出现在 UI。 */
-const SLOT_OPTIONS: Array<{ value: SlotCategory; label: string }> = [
-  { value: 'Primary', label: 'Primary' },
-  { value: 'Secondary', label: 'Secondary' },
-  { value: 'Melee', label: 'Melee' },
-]
+const SLOT_OPTIONS: Array<{ value: SlotCategory; label: string }> = SLOT_CATEGORIES.filter(
+  (slot) => slot !== 'Temporary',
+).map((slot) => ({ value: slot, label: slot }))
 
 /** 护甲按 kind 隐藏槽位与目录相关入口：它们的唯一用途是武器槽位归属。 */
 const showsSlotControls = computed(() => props.kind === 'Weapon')
