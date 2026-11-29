@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 武器页：真实数据通路。key → 全量快照 → 物品目录 join → 名称/槽位筛选。
+// 武器页：真实数据通路。key → 全量快照 → 物品目录 join → 筛选 → 排序/跳转。
 import { computed, ref, watch } from 'vue'
 import { createApiClient } from '../api/client'
 import { API_ERROR_MESSAGES } from '../api/errors'
@@ -15,6 +15,7 @@ import {
   profileUrl,
   rarityLabel,
 } from '../domain/format'
+import { isExpired, jumpTargetsOf, sortByEndTime } from '../domain/jump'
 import type { FilterCriteria, Listing } from '../domain/types'
 import { useApiKey } from '../state/useApiKey'
 import { useCatalog } from '../state/useCatalog'
@@ -23,6 +24,7 @@ import { useSnapshot } from '../state/useSnapshot'
 import { toast } from '../ui/toast'
 import FilterPanel from '../components/FilterPanel.vue'
 import KeyGate from '../components/KeyGate.vue'
+import UiSwitch from '../ui/UiSwitch.vue'
 
 const client = createApiClient()
 const now = useNow()
@@ -65,13 +67,23 @@ const joined = computed(() => {
   return catalogReady.value ? applyCatalog(listings, catalog.value) : listings
 })
 
-/** 已结束条目默认不显示；倒计时走到 0 时它会自动从列表消失。 */
-const live = computed(() => joined.value.filter((listing) => listing.endTime > now.value))
-const expiredCount = computed(() => (snapshot.value?.listings.length ?? 0) - live.value.length)
-const filtered = computed(() => live.value.filter((listing) => matches(listing, criteria.value)))
+const all = computed(() => joined.value)
+
+/** 已结束条目默认隐藏；打开开关后原位灰显，倒计时走到 0 时按开关决定去留。 */
+const showExpired = ref(false)
+const expiredCount = computed(() => all.value.filter((listing) => isExpired(listing, now.value)).length)
+const visible = computed(() => {
+  const listings = showExpired.value ? all.value : all.value.filter((listing) => !isExpired(listing, now.value))
+  return sortByEndTime(listings)
+})
+
+/** 筛选只决定「命中哪些」，已结束开关与排序在其后决定「显示哪些、按什么顺序」。 */
+const filtered = computed(() => visible.value.filter((listing) => matches(listing, criteria.value)))
 
 /** 名称候选只取当前快照里出现过的值，去重后按字母序。 */
-const nameOptions = computed(() => [...new Set(live.value.map((listing) => listing.name))].sort((a, b) => a.localeCompare(b)))
+const nameOptions = computed(() =>
+  [...new Set(visible.value.map((listing) => listing.name))].sort((a, b) => a.localeCompare(b)),
+)
 
 /** 槽位筛选依赖目录；未就绪时禁用并说明原因，而不是静默失效。 */
 const slotHint = computed(() => {
@@ -96,8 +108,19 @@ watch(catalogReady, (ready) => {
   void ensureCatalog(key.value, snapshot.value.listings)
 })
 
+/** 跳转偏移只数未结束条目，与「显示已结束」开关无关。 */
+const jumpTargets = computed(() => jumpTargetsOf(all.value, now.value))
+
 function isSoon(listing: Listing) {
   return listing.endTime > now.value && listing.endTime - now.value < 900
+}
+
+/** 点整行跳到游戏内分页；行内的链接与按钮自己处理点击，不触发整行跳转。 */
+function onRowClick(listing: Listing, event: MouseEvent) {
+  const target = jumpTargets.value.get(listing.id)
+  if (!target) return
+  if ((event.target as HTMLElement | null)?.closest('a, button, input, select')) return
+  window.open(target.url, '_blank', 'noopener,noreferrer')
 }
 
 async function onSubmit(raw: string) {
@@ -188,9 +211,12 @@ async function onRebuildCatalog() {
       <span>命中</span>
       <span class="count num">{{ filtered.length }}</span>
       <span class="sep">/</span>
-      <span class="total num">{{ live.length }}</span>
+      <span class="total num">{{ visible.length }}</span>
       <span>条</span>
-      <span v-if="expiredCount > 0" class="aside">{{ expiredCount }} 条已结束未显示</span>
+      <span v-if="expiredCount > 0" class="aside">
+        {{ showExpired ? `含 ${expiredCount} 条已结束` : `${expiredCount} 条已结束未显示` }}
+      </span>
+      <UiSwitch v-model="showExpired" label="显示已结束" class="expired-switch" />
       <span class="sort-hint num">按结束时间升序</span>
     </div>
 
@@ -207,6 +233,7 @@ async function onRebuildCatalog() {
         <span class="c-price">price</span>
         <span class="c-bids">bids</span>
         <span class="c-time">剩余</span>
+        <span class="c-jump">跳转</span>
         <span class="c-trade">卖家 / 最高出价</span>
       </div>
 
@@ -214,7 +241,8 @@ async function onRebuildCatalog() {
         v-for="listing in filtered"
         :key="listing.id"
         class="trow"
-        :class="`r-${listing.rarity ?? 'none'}`"
+        :class="[`r-${listing.rarity ?? 'none'}`, { 'is-expired': isExpired(listing, now) }]"
+        @click="onRowClick(listing, $event)"
       >
         <span class="c-id num">#{{ listing.id }}</span>
         <span class="c-item">
@@ -246,6 +274,19 @@ async function onRebuildCatalog() {
           <span class="time-badge num" :class="{ 'is-soon': isSoon(listing) }">
             {{ formatTimeLeft(listing.endTime, now) }}
           </span>
+        </span>
+        <span class="c-jump">
+          <a
+            v-if="jumpTargets.get(listing.id)"
+            class="jump-link num"
+            :href="jumpTargets.get(listing.id)?.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            :title="`在游戏内打开${listing.kind === 'Armor' ? '护甲' : '武器'}拍卖行第 ${jumpTargets.get(listing.id)?.page} 页`"
+          >
+            第 {{ jumpTargets.get(listing.id)?.page }} 页
+          </a>
+          <span v-else class="muted" title="已结束，没有可跳转的位置">—</span>
         </span>
         <span class="c-trade">
           <span class="trader">
@@ -283,7 +324,7 @@ async function onRebuildCatalog() {
         <span>正在拉取全量在售…</span>
         <span class="sub num">已加载 {{ loaded }} 条 · 第 {{ Math.max(page, 1) }} 页</span>
       </template>
-      <template v-else-if="snapshot && live.length > 0">
+      <template v-else-if="snapshot && visible.length > 0">
         <span>没有符合条件的结果。</span>
         <span class="sub">放宽筛选条件，或清空筛选回到全量列表。</span>
         <button type="button" class="btn btn-quiet" @click="clearFilters">清空筛选</button>
@@ -450,15 +491,21 @@ async function onRebuildCatalog() {
 }
 
 .sort-hint {
-  margin-left: auto;
+  margin-left: 4px;
   font-size: 11.5px;
   color: var(--text-3);
+}
+
+/* 开关把「显示已结束」推到右侧，紧跟排序提示 */
+.expired-switch {
+  margin-left: auto;
+  font-size: 11.5px;
 }
 
 /* ---------- 表格 ---------- */
 
 .table-wrap {
-  --cols: 78px minmax(184px, 1.2fr) 86px 60px 66px 104px minmax(150px, 1fr) 78px 120px 44px 106px minmax(152px, 1fr);
+  --cols: 78px minmax(184px, 1.2fr) 86px 60px 66px 104px minmax(150px, 1fr) 78px 120px 44px 106px 92px minmax(152px, 1fr);
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
@@ -472,7 +519,7 @@ async function onRebuildCatalog() {
   display: grid;
   grid-template-columns: var(--cols);
   align-items: center;
-  min-width: 1230px;
+  min-width: 1310px;
 }
 
 .thead {
@@ -504,6 +551,7 @@ async function onRebuildCatalog() {
   background: var(--rarity-row);
   border-bottom: 1px solid color-mix(in srgb, var(--rarity) 12%, var(--line-soft));
   font-size: 12.5px;
+  cursor: pointer;
   transition: background-color 90ms ease;
 }
 
@@ -513,6 +561,18 @@ async function onRebuildCatalog() {
 
 .trow:hover {
   background: var(--rarity-row-hover);
+}
+
+/* 已结束：原位灰显，保留位置参照；不再可点 */
+.trow.is-expired,
+.trow.is-expired:hover {
+  background: var(--surface-3);
+  border-bottom-color: var(--line-soft);
+  cursor: default;
+}
+
+.trow.is-expired > span {
+  opacity: 0.55;
 }
 
 .trow > span {
@@ -622,6 +682,28 @@ async function onRebuildCatalog() {
   border-color: #f6d5d5;
   background: #fdf5f5;
   color: var(--bad);
+}
+
+/* ---------- 跳转 ---------- */
+
+.jump-link {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 11px;
+  white-space: nowrap;
+  transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+
+.jump-link:hover {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
 }
 
 .c-combat {
