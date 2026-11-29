@@ -7,10 +7,9 @@ import {
   formatSnapshotAge,
   formatStat,
   formatTimeLeft,
-  pageOf,
+  formatTimeOfDay,
   profileUrl,
   rarityLabel,
-  startOffsetOf,
 } from './format'
 
 describe('price 展示', () => {
@@ -76,28 +75,6 @@ describe('数据年龄展示', () => {
   })
 })
 
-describe('跳转偏移', () => {
-  it('每 10 条一页，返回页码', () => {
-    expect(pageOf(0)).toBe(1)
-    expect(pageOf(9)).toBe(1)
-    expect(pageOf(10)).toBe(2)
-    expect(pageOf(19)).toBe(2)
-    expect(pageOf(20)).toBe(3)
-  })
-
-  it('返回游戏内 start 偏移', () => {
-    expect(startOffsetOf(9)).toBe(0)
-    expect(startOffsetOf(10)).toBe(10)
-    expect(startOffsetOf(19)).toBe(10)
-    expect(startOffsetOf(20)).toBe(20)
-  })
-
-  it('空列表按第一页处理', () => {
-    expect(pageOf(-1)).toBe(1)
-    expect(startOffsetOf(-1)).toBe(0)
-  })
-})
-
 describe('damage / accuracy / armor 展示', () => {
   it('最多两位小数，去掉无意义的尾零', () => {
     expect(formatStat(40.81)).toBe('40.81')
@@ -128,5 +105,10 @@ describe('绝对时刻展示', () => {
   it('按本地时区显示月-日 时:分', () => {
     const ts = Math.floor(new Date(2026, 10, 30, 4, 12).getTime() / 1000)
     expect(formatClock(ts)).toBe('11-30 04:12')
+  })
+
+  it('页头短时刻只显示 时:分', () => {
+    const ts = Math.floor(new Date(2026, 10, 30, 4, 12).getTime() / 1000)
+    expect(formatTimeOfDay(ts)).toBe('04:12')
   })
 })

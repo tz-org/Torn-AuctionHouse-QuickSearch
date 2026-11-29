@@ -1,5 +1,5 @@
-// PROTOTYPE 展示函数：迷你、无副作用，三个变体共用。成型后迁入领域核心。
-import type { Rarity } from './fixture'
+// 展示函数：无副作用，页面与测试共用。数值精度规则集中在这里。
+import type { Rarity } from './types'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -55,20 +55,16 @@ export function formatSnapshotAge(now: number, snapshotAt: number): string {
   return `${Math.floor(hours / 24)} 天前`
 }
 
-/** 游戏内页码：每页 10 条，从 1 起。 */
-export function pageOf(eligibleIndex: number): number {
-  return Math.floor(Math.max(0, eligibleIndex) / 10) + 1
-}
-
-/** 游戏内 start 偏移：每页 10 条，从 0 起。 */
-export function startOffsetOf(eligibleIndex: number): number {
-  return Math.floor(Math.max(0, eligibleIndex) / 10) * 10
-}
-
 /** 绝对时刻：本地时区 月-日 时:分。 */
 export function formatClock(unixSeconds: number): string {
   const d = new Date(unixSeconds * 1000)
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+/** 页头「数据截至 HH:MM」用的短时刻，本地时区。 */
+export function formatTimeOfDay(unixSeconds: number): string {
+  const d = new Date(unixSeconds * 1000)
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
 /** rarity 标签：null 是合法取值，显示为「无」。 */
