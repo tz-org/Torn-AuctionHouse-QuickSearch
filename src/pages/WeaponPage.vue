@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 武器页：真实数据通路。key → 全量快照 → 物品目录 join → 筛选 → 排序/跳转。
+// 武器页：真实数据通路。key → 全量快照 → 物品目录 join → 名称/槽位筛选 → 按结束时间升序展示。
 import { computed, ref, watch } from 'vue'
 import { createApiClient } from '../api/client'
 import { API_ERROR_MESSAGES } from '../api/errors'
@@ -67,23 +67,21 @@ const joined = computed(() => {
   return catalogReady.value ? applyCatalog(listings, catalog.value) : listings
 })
 
-const all = computed(() => joined.value)
+/** 已结束条目默认不显示；倒计时走到 0 时它会自动从列表消失。 */
+const live = computed(() => joined.value.filter((listing) => !isExpired(listing, now.value)))
+const filtered = computed(() => live.value.filter((listing) => matches(listing, criteria.value)))
 
-/** 已结束条目默认隐藏；打开开关后原位灰显，倒计时走到 0 时按开关决定去留。 */
+/** 「显示已结束」只影响展示：打开后把命中的已结束条目原位插回，偏移不受影响。 */
 const showExpired = ref(false)
-const expiredCount = computed(() => all.value.filter((listing) => isExpired(listing, now.value)).length)
-const visible = computed(() => {
-  const listings = showExpired.value ? all.value : all.value.filter((listing) => !isExpired(listing, now.value))
-  return sortByEndTime(listings)
-})
+const matchedAll = computed(() => joined.value.filter((listing) => matches(listing, criteria.value)))
+const expiredCount = computed(() => matchedAll.value.length - filtered.value.length)
+const visible = computed(() => sortByEndTime(showExpired.value ? matchedAll.value : filtered.value))
 
-/** 筛选只决定「命中哪些」，已结束开关与排序在其后决定「显示哪些、按什么顺序」。 */
-const filtered = computed(() => visible.value.filter((listing) => matches(listing, criteria.value)))
+/** 跳转偏移只数未结束条目：与筛选条件、「显示已结束」开关都无关。 */
+const jumpTargets = computed(() => jumpTargetsOf(joined.value, now.value))
 
 /** 名称候选只取当前快照里出现过的值，去重后按字母序。 */
-const nameOptions = computed(() =>
-  [...new Set(visible.value.map((listing) => listing.name))].sort((a, b) => a.localeCompare(b)),
-)
+const nameOptions = computed(() => [...new Set(live.value.map((listing) => listing.name))].sort((a, b) => a.localeCompare(b)))
 
 /** 槽位筛选依赖目录；未就绪时禁用并说明原因，而不是静默失效。 */
 const slotHint = computed(() => {
@@ -107,9 +105,6 @@ watch(catalogReady, (ready) => {
   if (!ready || !key.value || !snapshot.value) return
   void ensureCatalog(key.value, snapshot.value.listings)
 })
-
-/** 跳转偏移只数未结束条目，与「显示已结束」开关无关。 */
-const jumpTargets = computed(() => jumpTargetsOf(all.value, now.value))
 
 function isSoon(listing: Listing) {
   return listing.endTime > now.value && listing.endTime - now.value < 900
@@ -211,7 +206,7 @@ async function onRebuildCatalog() {
       <span>命中</span>
       <span class="count num">{{ filtered.length }}</span>
       <span class="sep">/</span>
-      <span class="total num">{{ visible.length }}</span>
+      <span class="total num">{{ live.length }}</span>
       <span>条</span>
       <span v-if="expiredCount > 0" class="aside">
         {{ showExpired ? `含 ${expiredCount} 条已结束` : `${expiredCount} 条已结束未显示` }}
@@ -220,7 +215,7 @@ async function onRebuildCatalog() {
       <span class="sort-hint num">按结束时间升序</span>
     </div>
 
-    <div v-if="snapshot && filtered.length > 0" class="table-wrap">
+    <div v-if="snapshot && visible.length > 0" class="table-wrap">
       <div class="thead" role="row">
         <span class="c-id">条目</span>
         <span class="c-item">名称</span>
@@ -238,7 +233,7 @@ async function onRebuildCatalog() {
       </div>
 
       <div
-        v-for="listing in filtered"
+        v-for="listing in visible"
         :key="listing.id"
         class="trow"
         :class="[`r-${listing.rarity ?? 'none'}`, { 'is-expired': isExpired(listing, now) }]"
@@ -324,7 +319,7 @@ async function onRebuildCatalog() {
         <span>正在拉取全量在售…</span>
         <span class="sub num">已加载 {{ loaded }} 条 · 第 {{ Math.max(page, 1) }} 页</span>
       </template>
-      <template v-else-if="snapshot && visible.length > 0">
+      <template v-else-if="snapshot && live.length > 0">
         <span>没有符合条件的结果。</span>
         <span class="sub">放宽筛选条件，或清空筛选回到全量列表。</span>
         <button type="button" class="btn btn-quiet" @click="clearFilters">清空筛选</button>
