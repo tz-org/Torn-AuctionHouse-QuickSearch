@@ -3,6 +3,11 @@ import type { Rarity } from './fixture'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
+/** 最多两位小数，去掉无意义尾零。数值类字段共用同一套写法。 */
+function trim2(value: number): string {
+  return value.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')
+}
+
 /** price：千位分隔符，不缩写，按 JS safe integer 处理。 */
 export function formatPrice(price: number): string {
   return price.toLocaleString('en-US')
@@ -11,8 +16,13 @@ export function formatPrice(price: number): string {
 /** quality：最多两位小数，去掉无意义尾零。 */
 export function formatQuality(quality: number | null): string {
   if (quality === null) return '—'
-  const text = quality.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')
-  return `${text}%`
+  return `${trim2(quality)}%`
+}
+
+/** damage / accuracy / armor：与 quality 同样的精度，但不带百分号。 */
+export function formatStat(value: number | null): string {
+  if (value === null) return '—'
+  return trim2(value)
 }
 
 /** 剩余时长：按量级选单位，最高到天。 */
@@ -64,4 +74,9 @@ export function formatClock(unixSeconds: number): string {
 /** rarity 标签：null 是合法取值，显示为「无」。 */
 export function rarityLabel(rarity: Rarity): string {
   return rarity ?? '无'
+}
+
+/** 玩家主页：Torn 用 XID 定位，id 即游戏内用户编号。 */
+export function profileUrl(playerId: number): string {
+  return `https://www.torn.com/profiles.php?XID=${playerId}`
 }

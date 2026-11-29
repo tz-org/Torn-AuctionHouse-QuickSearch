@@ -8,7 +8,7 @@
     "pages": 7,
     "uniqueInSnapshot": 688,
     "equipmentInSnapshot": 680,
-    "note": "60 条全部来自该快照的真实条目，字段原样保留（slot 由 /torn/items?cat=Primary|Secondary|Melee|Temporary 目录 join 得到）。时间轴在使用时按「快照时刻到抓取时刻的数据年龄」重锚到本次加载，避免原型随时间全部变成已结束；4 条结束时间被回拨到快照时刻之前（3 条武器 -35min / -12min / -150s，1 条护甲 -8min），用于演示已结束态。"
+    "note": "60 条全部来自该快照的真实条目，字段原样保留（slot 由 /torn/items?cat=Primary|Secondary|Melee|Temporary 目录 join 得到；bids=0 的条目其 buyer 在 API 里是 {id:0,name:null}，此处归一为 null）。时间轴在使用时按「快照时刻到抓取时刻的数据年龄」重锚到本次加载，避免原型随时间全部变成已结束；4 条结束时间被回拨到快照时刻之前（3 条武器 -35min / -12min / -150s，1 条护甲 -8min），用于演示已结束态。"
   },
   "listings": [
     {
@@ -38,6 +38,10 @@
       "seller": {
         "id": 4492509,
         "name": "PrimeLucifer"
+      },
+      "buyer": {
+        "id": 1821105,
+        "name": "pawl"
       },
       "endTime": 1795939123
     },
@@ -69,6 +73,10 @@
         "id": 4492509,
         "name": "PrimeLucifer"
       },
+      "buyer": {
+        "id": 3739568,
+        "name": "Just53"
+      },
       "endTime": 1795940503
     },
     {
@@ -98,6 +106,10 @@
       "seller": {
         "id": 2892241,
         "name": "Justifier"
+      },
+      "buyer": {
+        "id": 4453925,
+        "name": "zulubee"
       },
       "endTime": 1795941073
     },
@@ -129,6 +141,10 @@
         "id": 3193472,
         "name": "B0BY"
       },
+      "buyer": {
+        "id": 3832516,
+        "name": "Istiak37"
+      },
       "endTime": 1795944806
     },
     {
@@ -158,6 +174,10 @@
       "seller": {
         "id": 3193472,
         "name": "B0BY"
+      },
+      "buyer": {
+        "id": 3397745,
+        "name": "holydan"
       },
       "endTime": 1795944811
     },
@@ -189,6 +209,10 @@
         "id": 3193472,
         "name": "B0BY"
       },
+      "buyer": {
+        "id": 3459156,
+        "name": "BenMitN"
+      },
       "endTime": 1795944815
     },
     {
@@ -218,6 +242,10 @@
       "seller": {
         "id": 3822051,
         "name": "Sukiji"
+      },
+      "buyer": {
+        "id": 3062918,
+        "name": "__PlayerZero__"
       },
       "endTime": 1795945257
     },
@@ -249,6 +277,10 @@
         "id": 3822051,
         "name": "Sukiji"
       },
+      "buyer": {
+        "id": 2264677,
+        "name": "tihisan"
+      },
       "endTime": 1795945269
     },
     {
@@ -278,6 +310,10 @@
       "seller": {
         "id": 3822051,
         "name": "Sukiji"
+      },
+      "buyer": {
+        "id": 3455584,
+        "name": "_A-K_"
       },
       "endTime": 1795945276
     },
@@ -309,6 +345,10 @@
         "id": 3822051,
         "name": "Sukiji"
       },
+      "buyer": {
+        "id": 4453925,
+        "name": "zulubee"
+      },
       "endTime": 1795945296
     },
     {
@@ -338,6 +378,10 @@
       "seller": {
         "id": 3186779,
         "name": "Amanai"
+      },
+      "buyer": {
+        "id": 3739568,
+        "name": "Just53"
       },
       "endTime": 1795945638
     },
@@ -369,6 +413,10 @@
         "id": 3186779,
         "name": "Amanai"
       },
+      "buyer": {
+        "id": 4185403,
+        "name": "LuckyGirlz"
+      },
       "endTime": 1795945640
     },
     {
@@ -398,6 +446,10 @@
       "seller": {
         "id": 2662882,
         "name": "DingoTM"
+      },
+      "buyer": {
+        "id": 3845539,
+        "name": "FentMaxxxer69"
       },
       "endTime": 1795940743
     },
@@ -429,6 +481,10 @@
         "id": 2662882,
         "name": "DingoTM"
       },
+      "buyer": {
+        "id": 2784407,
+        "name": "EndlessDamnatio"
+      },
       "endTime": 1795946007
     },
     {
@@ -458,6 +514,10 @@
       "seller": {
         "id": 2662882,
         "name": "DingoTM"
+      },
+      "buyer": {
+        "id": 3871798,
+        "name": "E_Call"
       },
       "endTime": 1795946011
     },
@@ -489,6 +549,10 @@
         "id": 3905065,
         "name": "Kunja"
       },
+      "buyer": {
+        "id": 2493924,
+        "name": "KindaEpicMoah"
+      },
       "endTime": 1795946456
     },
     {
@@ -518,6 +582,10 @@
       "seller": {
         "id": 1458618,
         "name": "Iceywater"
+      },
+      "buyer": {
+        "id": 3707706,
+        "name": "Navanod66"
       },
       "endTime": 1795946855
     },
@@ -554,6 +622,10 @@
         "id": 3044474,
         "name": "Shinvash"
       },
+      "buyer": {
+        "id": 3747446,
+        "name": "Scanar"
+      },
       "endTime": 1795947600
     },
     {
@@ -583,6 +655,10 @@
       "seller": {
         "id": 2581280,
         "name": "BigDMan"
+      },
+      "buyer": {
+        "id": 3770873,
+        "name": "ReggyF"
       },
       "endTime": 1795948352
     },
@@ -614,6 +690,10 @@
         "id": 2581280,
         "name": "BigDMan"
       },
+      "buyer": {
+        "id": 3624998,
+        "name": "HuginsRage"
+      },
       "endTime": 1795948358
     },
     {
@@ -643,6 +723,10 @@
       "seller": {
         "id": 2581280,
         "name": "BigDMan"
+      },
+      "buyer": {
+        "id": 2784407,
+        "name": "EndlessDamnatio"
       },
       "endTime": 1795948362
     },
@@ -674,6 +758,10 @@
         "id": 2581280,
         "name": "BigDMan"
       },
+      "buyer": {
+        "id": 3200924,
+        "name": "Kilnation"
+      },
       "endTime": 1795948376
     },
     {
@@ -703,6 +791,10 @@
       "seller": {
         "id": 2581280,
         "name": "BigDMan"
+      },
+      "buyer": {
+        "id": 3459156,
+        "name": "BenMitN"
       },
       "endTime": 1795948379
     },
@@ -734,6 +826,10 @@
         "id": 4059969,
         "name": "Ghostface23"
       },
+      "buyer": {
+        "id": 3459156,
+        "name": "BenMitN"
+      },
       "endTime": 1795948975
     },
     {
@@ -763,6 +859,10 @@
       "seller": {
         "id": 4260194,
         "name": "McTom"
+      },
+      "buyer": {
+        "id": 3458835,
+        "name": "dairyhouse"
       },
       "endTime": 1795950442
     },
@@ -794,6 +894,10 @@
         "id": 3824063,
         "name": "Axujenas"
       },
+      "buyer": {
+        "id": 3126700,
+        "name": "Bravezimm"
+      },
       "endTime": 1795951020
     },
     {
@@ -824,127 +928,11 @@
         "id": 2643297,
         "name": "Fpj"
       },
+      "buyer": {
+        "id": 4493474,
+        "name": "ThatGuy38347188"
+      },
       "endTime": 1795951560
-    },
-    {
-      "id": 596751,
-      "itemId": 248,
-      "uid": 13092733695,
-      "name": "Qsz-92",
-      "kind": "Weapon",
-      "subType": "Pistol",
-      "slot": "Secondary",
-      "rarity": "yellow",
-      "bonuses": [
-        {
-          "type": "Assassinate",
-          "value": 56,
-          "description": "56% increased damage on the first turn"
-        }
-      ],
-      "quality": 98.58,
-      "stats": {
-        "damage": 67.94,
-        "accuracy": 56.92,
-        "armor": null
-      },
-      "price": 27000001,
-      "bids": 4,
-      "seller": {
-        "id": 2371919,
-        "name": "Tuksas"
-      },
-      "endTime": 1795952335
-    },
-    {
-      "id": 596752,
-      "itemId": 399,
-      "uid": 19286442527,
-      "name": "ArmaLite M-15A4",
-      "kind": "Weapon",
-      "subType": "Rifle",
-      "slot": "Primary",
-      "rarity": "yellow",
-      "bonuses": [
-        {
-          "type": "Deadeye",
-          "value": 38,
-          "description": "38% increased critical hit damage"
-        }
-      ],
-      "quality": 129.66,
-      "stats": {
-        "damage": 75.88,
-        "accuracy": 62.09,
-        "armor": null
-      },
-      "price": 430000002,
-      "bids": 8,
-      "seller": {
-        "id": 2371919,
-        "name": "Tuksas"
-      },
-      "endTime": 1795952339
-    },
-    {
-      "id": 594389,
-      "itemId": 656,
-      "uid": 22044781190,
-      "name": "Riot Body",
-      "kind": "Armor",
-      "subType": null,
-      "slot": null,
-      "rarity": "yellow",
-      "bonuses": [
-        {
-          "type": "Impregnable",
-          "value": 22,
-          "description": "22% decreased incoming melee damage"
-        }
-      ],
-      "quality": 42.26,
-      "stats": {
-        "damage": null,
-        "accuracy": null,
-        "armor": 47.11
-      },
-      "price": 95663628,
-      "bids": 11,
-      "seller": {
-        "id": 1923352,
-        "name": "Cena"
-      },
-      "endTime": 1795952384
-    },
-    {
-      "id": 596753,
-      "itemId": 4,
-      "uid": 22055882700,
-      "name": "Knuckle Dusters",
-      "kind": "Weapon",
-      "subType": "Clubbing",
-      "slot": "Melee",
-      "rarity": "yellow",
-      "bonuses": [
-        {
-          "type": "Plunder",
-          "value": 21,
-          "description": "21% increased money mugged on final hit"
-        }
-      ],
-      "quality": 116.52,
-      "stats": {
-        "damage": 17.99,
-        "accuracy": 66.66,
-        "armor": null
-      },
-      "price": 33000001,
-      "bids": 7,
-      "seller": {
-        "id": 3459156,
-        "name": "BenMitN"
-      },
-      "endTime": 1795952988
     },
     {
       "id": 596771,
@@ -979,6 +967,10 @@
         "id": 2164508,
         "name": "lazykier"
       },
+      "buyer": {
+        "id": 2032117,
+        "name": "Indent"
+      },
       "endTime": 1795958913
     },
     {
@@ -1008,6 +1000,10 @@
       "seller": {
         "id": 286890,
         "name": "II-STEER-II"
+      },
+      "buyer": {
+        "id": 4053483,
+        "name": "Ullier"
       },
       "endTime": 1795967587
     },
@@ -1044,6 +1040,10 @@
         "id": 3880932,
         "name": "Opie"
       },
+      "buyer": {
+        "id": 4041998,
+        "name": "Pyrostormz"
+      },
       "endTime": 1795970828
     },
     {
@@ -1074,7 +1074,135 @@
         "id": 3331868,
         "name": "Krabs"
       },
+      "buyer": {
+        "id": 3739568,
+        "name": "Just53"
+      },
       "endTime": 1795975925
+    },
+    {
+      "id": 596863,
+      "itemId": 484,
+      "uid": 22134894605,
+      "name": "AK74U",
+      "kind": "Weapon",
+      "subType": "SMG",
+      "slot": "Primary",
+      "rarity": "yellow",
+      "bonuses": [
+        {
+          "type": "Slow",
+          "value": 21,
+          "description": "21% chance to Slow opponent reducing Speed by 25% (x3)"
+        }
+      ],
+      "quality": 102.82,
+      "stats": {
+        "damage": 51.64,
+        "accuracy": 45.64,
+        "armor": null
+      },
+      "price": 0,
+      "bids": 0,
+      "seller": {
+        "id": 2188020,
+        "name": "Joshi"
+      },
+      "buyer": null,
+      "endTime": 1795978481
+    },
+    {
+      "id": 596874,
+      "itemId": 146,
+      "uid": 22134995465,
+      "name": "Yasukuni Sword",
+      "kind": "Weapon",
+      "subType": "Slashing",
+      "slot": "Melee",
+      "rarity": "yellow",
+      "bonuses": [
+        {
+          "type": "Rage",
+          "value": 5,
+          "description": "5% chance of striking 2-8 times in a single turn"
+        }
+      ],
+      "quality": 133.89,
+      "stats": {
+        "damage": 73.37,
+        "accuracy": 54.02,
+        "armor": null
+      },
+      "price": 0,
+      "bids": 0,
+      "seller": {
+        "id": 4446800,
+        "name": "Dale-"
+      },
+      "buyer": null,
+      "endTime": 1795980105
+    },
+    {
+      "id": 596875,
+      "itemId": 146,
+      "uid": 22135026679,
+      "name": "Yasukuni Sword",
+      "kind": "Weapon",
+      "subType": "Slashing",
+      "slot": "Melee",
+      "rarity": "yellow",
+      "bonuses": [
+        {
+          "type": "Berserk",
+          "value": 25,
+          "description": "25% increased damage but 12.5% reduced hit chance"
+        }
+      ],
+      "quality": 122.72,
+      "stats": {
+        "damage": 72.26,
+        "accuracy": 54.01,
+        "armor": null
+      },
+      "price": 0,
+      "bids": 0,
+      "seller": {
+        "id": 4446800,
+        "name": "Dale-"
+      },
+      "buyer": null,
+      "endTime": 1795980109
+    },
+    {
+      "id": 596876,
+      "itemId": 17,
+      "uid": 22135028821,
+      "name": "Beretta 92FS",
+      "kind": "Weapon",
+      "subType": "Pistol",
+      "slot": "Secondary",
+      "rarity": "yellow",
+      "bonuses": [
+        {
+          "type": "Expose",
+          "value": 7,
+          "description": "7% increased critical hit rate"
+        }
+      ],
+      "quality": 109.89,
+      "stats": {
+        "damage": 54.55,
+        "accuracy": 55.43,
+        "armor": null
+      },
+      "price": 0,
+      "bids": 0,
+      "seller": {
+        "id": 4446800,
+        "name": "Dale-"
+      },
+      "buyer": null,
+      "endTime": 1795980384
     },
     {
       "id": 596894,
@@ -1109,6 +1237,10 @@
         "id": 4013233,
         "name": "Rapiduletz"
       },
+      "buyer": {
+        "id": 1395147,
+        "name": "MasterSenpai420"
+      },
       "endTime": 1795981768
     },
     {
@@ -1132,6 +1264,10 @@
       "seller": {
         "id": 2823559,
         "name": "Brati6ka"
+      },
+      "buyer": {
+        "id": 179208,
+        "name": "Tim"
       },
       "endTime": 1795982553
     },
@@ -1168,6 +1304,10 @@
         "id": 3631262,
         "name": "TheCulturedOne"
       },
+      "buyer": {
+        "id": 1901987,
+        "name": "Cursed"
+      },
       "endTime": 1795982681
     },
     {
@@ -1198,6 +1338,10 @@
         "id": 3631262,
         "name": "TheCulturedOne"
       },
+      "buyer": {
+        "id": 2748100,
+        "name": "Ernichiwa"
+      },
       "endTime": 1795982688
     },
     {
@@ -1227,6 +1371,10 @@
       "seller": {
         "id": 3631262,
         "name": "TheCulturedOne"
+      },
+      "buyer": {
+        "id": 1268021,
+        "name": "Toxin"
       },
       "endTime": 1795982750
     },
@@ -1263,6 +1411,10 @@
         "id": 3459156,
         "name": "BenMitN"
       },
+      "buyer": {
+        "id": 3973971,
+        "name": "Narq"
+      },
       "endTime": 1795985123
     },
     {
@@ -1292,6 +1444,10 @@
       "seller": {
         "id": 2035651,
         "name": "Lehawa"
+      },
+      "buyer": {
+        "id": 3739568,
+        "name": "Just53"
       },
       "endTime": 1795985942
     },
@@ -1328,6 +1484,10 @@
         "id": 2559571,
         "name": "Oook"
       },
+      "buyer": {
+        "id": 3747446,
+        "name": "Scanar"
+      },
       "endTime": 1795991244
     },
     {
@@ -1357,6 +1517,10 @@
       "seller": {
         "id": 3862091,
         "name": "SoSauced"
+      },
+      "buyer": {
+        "id": 2875236,
+        "name": "Amun"
       },
       "endTime": 1795996844
     },
@@ -1388,6 +1552,10 @@
         "id": 1152202,
         "name": "Idler"
       },
+      "buyer": {
+        "id": 2167092,
+        "name": "KimmieKimber"
+      },
       "endTime": 1796032299
     },
     {
@@ -1418,6 +1586,10 @@
         "id": 1895784,
         "name": "MBS"
       },
+      "buyer": {
+        "id": 3550404,
+        "name": "Dark_Diamonds"
+      },
       "endTime": 1796071870
     },
     {
@@ -1447,6 +1619,10 @@
       "seller": {
         "id": 2951121,
         "name": "Cloudyyyy"
+      },
+      "buyer": {
+        "id": 832975,
+        "name": "Tomazo"
       },
       "endTime": 1796091433
     },
@@ -1483,6 +1659,10 @@
         "id": 1592807,
         "name": "shak"
       },
+      "buyer": {
+        "id": 4611838,
+        "name": "Dr_Deen"
+      },
       "endTime": 1796098150
     },
     {
@@ -1506,6 +1686,10 @@
       "seller": {
         "id": 177232,
         "name": "Mara"
+      },
+      "buyer": {
+        "id": 4020537,
+        "name": "AUDY"
       },
       "endTime": 1796105108
     },
@@ -1537,6 +1721,10 @@
         "id": 3501161,
         "name": "Tornwebadmin"
       },
+      "buyer": {
+        "id": 2441901,
+        "name": "Meow"
+      },
       "endTime": 1796134320
     },
     {
@@ -1560,6 +1748,10 @@
       "seller": {
         "id": 2362436,
         "name": "bombel"
+      },
+      "buyer": {
+        "id": 1644039,
+        "name": "GhetoSmoker"
       },
       "endTime": 1796137036
     },
@@ -1590,6 +1782,10 @@
       "seller": {
         "id": 2812450,
         "name": "Mark_rogers"
+      },
+      "buyer": {
+        "id": 4601438,
+        "name": "FarrahTheGodess"
       },
       "endTime": 1796153912
     },
@@ -1626,6 +1822,10 @@
         "id": 3960057,
         "name": "Paintgod"
       },
+      "buyer": {
+        "id": 3166898,
+        "name": "Melchizedek7"
+      },
       "endTime": 1796160933
     },
     {
@@ -1660,6 +1860,10 @@
       "seller": {
         "id": 3821642,
         "name": "Ree"
+      },
+      "buyer": {
+        "id": 577807,
+        "name": "s0ldierGurl"
       },
       "endTime": 1796161571
     },
@@ -1696,6 +1900,10 @@
         "id": 2773692,
         "name": "IvaBiggen"
       },
+      "buyer": {
+        "id": 4214807,
+        "name": "darkside002"
+      },
       "endTime": 1796168509
     },
     {
@@ -1731,6 +1939,10 @@
         "id": 2065055,
         "name": "Deiform"
       },
+      "buyer": {
+        "id": 1395147,
+        "name": "MasterSenpai420"
+      },
       "endTime": 1796228738
     },
     {
@@ -1760,6 +1972,10 @@
       "seller": {
         "id": 2413505,
         "name": "Zukoji"
+      },
+      "buyer": {
+        "id": 1725903,
+        "name": "Toxic"
       },
       "endTime": 1796263056
     },
@@ -1796,6 +2012,7 @@
         "id": 3274570,
         "name": "KingGoose"
       },
+      "buyer": null,
       "endTime": 1796278162
     },
     {
@@ -1831,6 +2048,10 @@
         "id": 4326765,
         "name": "Mablung"
       },
+      "buyer": {
+        "id": 4349607,
+        "name": "THE-LOYAL-SAINT"
+      },
       "endTime": 1796447950
     },
     {
@@ -1865,6 +2086,10 @@
       "seller": {
         "id": 2776748,
         "name": "Kenny_Bits"
+      },
+      "buyer": {
+        "id": 2545245,
+        "name": "VisX"
       },
       "endTime": 1796493763
     }

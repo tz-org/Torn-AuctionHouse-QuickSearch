@@ -46,7 +46,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <i class="sep" />
         <span>筛选控件不生效</span>
         <i class="sep" />
-        <span>跳转是死链</span>
+        <span>拍卖行跳转是死链</span>
+        <i class="sep" />
+        <span>玩家名指向真实主页</span>
       </p>
       <span class="proto-current">
         <b class="num">{{ current.letter }}</b>

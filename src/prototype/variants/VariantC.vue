@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   BONUS_TYPES,
+  COMBAT_STATS,
   KIND_OPTIONS,
   RARITY_OPTIONS,
   SLOT_OPTIONS,
@@ -17,8 +18,10 @@ import {
   formatPrice,
   formatQuality,
   formatSnapshotAge,
+  formatStat,
   formatTimeLeft,
   pageOf,
+  profileUrl,
   rarityLabel,
   startOffsetOf,
 } from '../format'
@@ -66,8 +69,9 @@ function notImplemented(action: string) {
   ElMessage({ message: `原型：${action}未接入`, type: 'info', grouping: true, duration: 1600 })
 }
 
-function formatStat(value: number | null): string {
-  return value === null ? '—' : String(value)
+/** 列表行里的战斗数值：武器两列合成一格，护甲单值。 */
+function combatText(listing: Listing): string {
+  return COMBAT_STATS[listing.kind].map((key) => formatStat(listing.stats[key])).join(' / ')
 }
 </script>
 
@@ -155,7 +159,7 @@ function formatStat(value: number | null): string {
     </div>
 
     <div class="split">
-      <div class="list-pane">
+      <div class="list-pane" :class="{ 'is-armor': kind === 'Armor' }">
         <div class="list-head">
           <span><b class="num">{{ visible.length }}</b> 条</span>
           <label class="expired-toggle">
@@ -167,6 +171,7 @@ function formatStat(value: number | null): string {
         <div class="rows-head">
           <span />
           <span>名称</span>
+          <span class="rh-r">{{ COMBAT_STATS[kind].join(' / ') }}</span>
           <span class="rh-r">quality</span>
           <span class="rh-r">price</span>
           <span class="rh-r">剩余</span>
@@ -186,6 +191,7 @@ function formatStat(value: number | null): string {
               {{ listing.name }}
               <i v-if="listing.subType" class="sub num">{{ listing.subType }}</i>
             </span>
+            <span class="row-s num">{{ combatText(listing) }}</span>
             <span class="row-q num">{{ formatQuality(listing.quality) }}</span>
             <span class="row-p num">{{ formatPrice(listing.price) }}</span>
             <span class="row-t num">{{ formatTimeLeft(listing.endTime, now) }}</span>
@@ -213,6 +219,10 @@ function formatStat(value: number | null): string {
           </header>
 
           <div class="figs">
+            <div v-for="stat in COMBAT_STATS[selected.kind]" :key="stat">
+              <span class="k num">{{ stat }}</span>
+              <span class="v num">{{ formatStat(selected.stats[stat]) }}</span>
+            </div>
             <div>
               <span class="k num">quality</span>
               <span class="v num">{{ formatQuality(selected.quality) }}</span>
@@ -240,29 +250,40 @@ function formatStat(value: number | null): string {
           </section>
 
           <section class="block">
-            <h3>stats</h3>
-            <dl class="stat-grid">
-              <div>
-                <dt>damage</dt>
-                <dd class="num">{{ formatStat(selected.stats.damage) }}</dd>
-              </div>
-              <div>
-                <dt>accuracy</dt>
-                <dd class="num">{{ formatStat(selected.stats.accuracy) }}</dd>
-              </div>
-              <div>
-                <dt>armor</dt>
-                <dd class="num">{{ formatStat(selected.stats.armor) }}</dd>
-              </div>
-            </dl>
-          </section>
-
-          <section class="block">
             <h3>条目</h3>
             <dl class="meta-grid">
               <div>
                 <dt>卖家</dt>
-                <dd>{{ selected.seller.name }} <span class="muted num">#{{ selected.seller.id }}</span></dd>
+                <dd>
+                  <a
+                    class="who"
+                    :href="profileUrl(selected.seller.id)"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    :title="`打开 ${selected.seller.name} 的个人主页`"
+                  >
+                    {{ selected.seller.name }}
+                  </a>
+                  <span class="muted num">#{{ selected.seller.id }}</span>
+                </dd>
+              </div>
+              <div>
+                <dt>最高出价</dt>
+                <dd>
+                  <template v-if="selected.buyer">
+                    <a
+                      class="who"
+                      :href="profileUrl(selected.buyer.id)"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      :title="`打开 ${selected.buyer.name} 的个人主页`"
+                    >
+                      {{ selected.buyer.name }}
+                    </a>
+                    <span class="muted num">#{{ selected.buyer.id }}</span>
+                  </template>
+                  <span v-else class="muted">暂无出价</span>
+                </dd>
               </div>
               <div>
                 <dt>结束</dt>
@@ -583,13 +604,17 @@ function formatStat(value: number | null): string {
 .rows-head {
   flex: 0 0 auto;
   display: grid;
-  grid-template-columns: 3px minmax(0, 1fr) 66px 96px 84px;
+  grid-template-columns: 3px minmax(0, 1fr) 118px 66px 96px 84px;
   align-items: center;
   height: 22px;
   border-bottom: 1px solid var(--line-soft);
   font-family: var(--mono);
   font-size: 9.5px;
   color: var(--bone-3);
+}
+
+.list-pane.is-armor .rows-head {
+  grid-template-columns: 3px minmax(0, 1fr) 74px 66px 96px 84px;
 }
 
 .rows-head > span {
@@ -608,12 +633,16 @@ function formatStat(value: number | null): string {
 
 .row {
   display: grid;
-  grid-template-columns: 3px minmax(0, 1fr) 66px 96px 84px;
+  grid-template-columns: 3px minmax(0, 1fr) 118px 66px 96px 84px;
   align-items: center;
   width: 100%;
   height: 40px;
   text-align: left;
   border-bottom: 1px solid var(--line-soft);
+}
+
+.list-pane.is-armor .row {
+  grid-template-columns: 3px minmax(0, 1fr) 74px 66px 96px 84px;
 }
 
 .row:hover {
@@ -633,6 +662,7 @@ function formatStat(value: number | null): string {
 }
 
 .row.is-expired .row-name,
+.row.is-expired .row-s,
 .row.is-expired .row-q,
 .row.is-expired .row-p {
   opacity: 0.55;
@@ -664,6 +694,7 @@ function formatStat(value: number | null): string {
   color: var(--bone-3);
 }
 
+.row-s,
 .row-q,
 .row-p,
 .row-t {
@@ -672,6 +703,11 @@ function formatStat(value: number | null): string {
   font-size: 11px;
   color: var(--bone-2);
   white-space: nowrap;
+}
+
+.row-s {
+  font-size: 10.5px;
+  color: var(--bone-3);
 }
 
 .row-q {
@@ -737,7 +773,8 @@ function formatStat(value: number | null): string {
 
 .figs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   margin: 16px 0 4px;
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
@@ -819,32 +856,6 @@ function formatStat(value: number | null): string {
   color: var(--bone-3);
 }
 
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1px;
-  margin: 0;
-  background: var(--line-soft);
-  border: 1px solid var(--line-soft);
-}
-
-.stat-grid > div {
-  background: var(--ink);
-  padding: 8px 10px;
-}
-
-.stat-grid dt {
-  font-family: var(--mono);
-  font-size: 9.5px;
-  color: var(--bone-3);
-}
-
-.stat-grid dd {
-  margin: 2px 0 0;
-  font-size: 13px;
-  color: var(--bone-2);
-}
-
 .meta-grid {
   margin: 0;
   display: grid;
@@ -872,6 +883,22 @@ function formatStat(value: number | null): string {
 
 .muted {
   color: var(--bone-3);
+}
+
+.who {
+  color: var(--bone);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 2px;
+}
+
+.who:hover {
+  color: var(--verdigris);
+  text-decoration-color: var(--verdigris-line);
+}
+
+.meta-grid dd .muted {
+  margin-left: 6px;
 }
 
 .jump-primary {

@@ -4,7 +4,7 @@
 
 ## 用字规则
 
-**游戏原有名词一律保留英文原文，不翻译。** 具体包括 `quality`、`bonuses`、`rarity`，以及 `bonus` 的类型名（Quicken、Blood Lust 等）。界面语言是中文，这些词作为专有名词直接嵌在中文句子里（例：「按 rarity 筛选」「quality 区间」），代码标识符同理。不要出现「品质」「加成」「稀有度」「词条」这类译名。
+**游戏原有名词一律保留英文原文，不翻译。** 具体包括 `quality`、`bonuses`、`rarity`、`damage`、`accuracy`、`armor`，以及 `bonus` 的类型名（Quicken、Blood Lust 等）。界面语言是中文，这些词作为专有名词直接嵌在中文句子里（例：「按 rarity 筛选」「quality 区间」「armor 45.41」），代码标识符同理。不要出现「品质」「加成」「稀有度」「词条」「伤害值」「护甲值」这类译名。
 
 `price` 等数值字段展示时使用千位分隔符（`27,000,001`），不做缩写（不写成 `27M`）。
 
@@ -53,6 +53,14 @@ _Avoid_: 品质、品级
 **price**：
 拍卖的当前最高出价。无人出价时为 `0`（不是起拍价），数值可超过 int32（实测最大 54.5 亿），按 JS safe integer 处理。
 _Avoid_: 价格、金额、出价（`出价次数` 才对应 `bids`）
+
+**最高出价人（Highest Bidder）**：
+当前出价最高的玩家，对应 API 的 `buyer`。无人出价时为 `null`（API 返回 `{id:0,name:null}`，领域层归一为 null）。条目上同时展示卖家与最高出价人，两个名字都链接到 `profiles.php?XID=<id>`。
+_Avoid_: 买家、bidder、中标者
+
+**战斗数值（Combat Stats）**：
+武器的 `damage` 与 `accuracy`、护甲的 `armor`。三者互斥：武器只有前两项，护甲只有 `armor`，缺的那项是 `null`。
+_Avoid_: 属性、伤害值、护甲值、命中率
 
 **快照（Snapshot）**：
 一次拉取得到的在售全集，附带它的生成时刻。同一份快照可能被反复返回而内容不变。

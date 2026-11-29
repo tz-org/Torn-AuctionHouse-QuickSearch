@@ -6,11 +6,17 @@ export type Rarity = 'yellow' | 'orange' | 'red' | null
 export type RarityFilter = 'yellow' | 'orange' | 'red' | 'none'
 export type SlotCategory = 'Primary' | 'Secondary' | 'Melee' | 'Temporary'
 export type Kind = 'Weapon' | 'Armor'
+export type CombatStat = 'damage' | 'accuracy' | 'armor'
 
 export interface Bonus {
   type: string
   value: number
   description: string
+}
+
+export interface PlayerRef {
+  id: number
+  name: string
 }
 
 export interface Listing {
@@ -27,8 +33,16 @@ export interface Listing {
   stats: { damage: number | null; accuracy: number | null; armor: number | null }
   price: number
   bids: number
-  seller: { id: number; name: string }
+  seller: PlayerRef
+  /** 当前最高出价人；bids 为 0 时没有最高出价人（API 会给 {id:0,name:null}，fixture 归一为 null）。 */
+  buyer: PlayerRef | null
   endTime: number
+}
+
+/** 装备类型决定看哪几项战斗数值：武器看 damage / accuracy，护甲只有 armor。 */
+export const COMBAT_STATS: Record<Kind, CombatStat[]> = {
+  Weapon: ['damage', 'accuracy'],
+  Armor: ['armor'],
 }
 
 export const SOURCE = raw.source

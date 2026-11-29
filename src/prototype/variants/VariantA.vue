@@ -1,15 +1,25 @@
 <script setup lang="ts">
 // PROTOTYPE 变体 A：高密度表格。
 // 顶部一条紧凑筛选栏，下方全宽表格，列对齐固定；目标是一屏看到最多条目。
-import { watch } from 'vue'
+import { computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { BONUS_TYPES, KIND_OPTIONS, RARITY_OPTIONS, SLOT_OPTIONS, SNAPSHOT_AT, type Listing } from '../fixture'
+import {
+  BONUS_TYPES,
+  COMBAT_STATS,
+  KIND_OPTIONS,
+  RARITY_OPTIONS,
+  SLOT_OPTIONS,
+  SNAPSHOT_AT,
+  type Listing,
+} from '../fixture'
 import {
   formatClock,
   formatPrice,
   formatQuality,
   formatSnapshotAge,
+  formatStat,
   formatTimeLeft,
+  profileUrl,
   rarityLabel,
 } from '../format'
 import { useFilterPanel } from '../useFilterPanel'
@@ -30,6 +40,9 @@ const {
   applyQualityAbove100,
   clearFilters,
 } = useFilterPanel()
+
+/** 表头与单元格共用同一份「这类装备看哪几项」的次序。 */
+const combatStats = computed(() => COMBAT_STATS[kind.value])
 
 // 护甲没有槽位概念，切过去时清掉武器页的槽位选择。
 watch(kind, (next) => {
@@ -139,19 +152,20 @@ function jump(listing: Listing) {
       <span class="sort-hint">按结束时间升序</span>
     </div>
 
-    <div class="table-wrap">
+    <div class="table-wrap" :class="{ 'is-armor': kind === 'Armor' }">
       <div class="thead" role="row">
         <span />
         <span class="c-id">条目</span>
         <span class="c-item">名称</span>
-        <span class="c-slot">槽位</span>
+        <span v-if="kind === 'Weapon'" class="c-slot">槽位</span>
+        <span v-for="stat in combatStats" :key="stat" class="c-combat">{{ stat }}</span>
         <span class="c-rarity">rarity</span>
         <span class="c-bonuses">bonuses</span>
         <span class="c-quality">quality</span>
         <span class="c-price">price</span>
         <span class="c-bids">bids</span>
         <span class="c-time">剩余</span>
-        <span class="c-seller">卖家</span>
+        <span class="c-trade">卖家 / 最高出价</span>
         <span class="c-jump">跳转</span>
       </div>
 
@@ -167,7 +181,10 @@ function jump(listing: Listing) {
           <span class="name">{{ listing.name }}</span>
           <i v-if="listing.subType" class="sub num">{{ listing.subType }}</i>
         </span>
-        <span class="c-slot num">{{ listing.slot ?? '—' }}</span>
+        <span v-if="kind === 'Weapon'" class="c-slot num">{{ listing.slot ?? '—' }}</span>
+        <span v-for="stat in combatStats" :key="stat" class="c-combat num">
+          {{ formatStat(listing.stats[stat]) }}
+        </span>
         <span class="c-rarity">
           <span class="rarity" :class="`r-${listing.rarity ?? 'none'}`">
             <i class="dot" />
@@ -189,7 +206,34 @@ function jump(listing: Listing) {
         <span class="c-time num" :class="{ ended: listing.endTime <= now }">
           {{ formatTimeLeft(listing.endTime, now) }}
         </span>
-        <span class="c-seller">{{ listing.seller.name }}</span>
+        <span class="c-trade">
+          <span class="trader">
+            <i class="role">卖家</i>
+            <a
+              class="who"
+              :href="profileUrl(listing.seller.id)"
+              target="_blank"
+              rel="noopener noreferrer"
+              :title="`打开 ${listing.seller.name} 的个人主页`"
+            >
+              {{ listing.seller.name }}
+            </a>
+          </span>
+          <span class="trader">
+            <i class="role">最高出价</i>
+            <a
+              v-if="listing.buyer"
+              class="who"
+              :href="profileUrl(listing.buyer.id)"
+              target="_blank"
+              rel="noopener noreferrer"
+              :title="`打开 ${listing.buyer.name} 的个人主页`"
+            >
+              {{ listing.buyer.name }}
+            </a>
+            <span v-else class="who who-none">暂无出价</span>
+          </span>
+        </span>
         <span class="c-jump">
           <button
             v-if="listing.endTime > now"
@@ -449,10 +493,15 @@ function jump(listing: Listing) {
 }
 
 .table-wrap {
-  --cols: 3px 68px minmax(160px, 1.45fr) 78px 76px minmax(160px, 1.15fr) 80px 120px 40px 96px 104px 64px;
+  --cols: 3px 66px minmax(148px, 1.35fr) 80px 58px 62px 68px minmax(148px, 1.05fr) 76px 108px 36px 88px 170px 62px;
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
+}
+
+/* 护甲页没有槽位列，只有一列 armor。 */
+.table-wrap.is-armor {
+  --cols: 3px 66px minmax(160px, 1.5fr) 66px 68px minmax(160px, 1.1fr) 76px 108px 36px 88px 180px 62px;
 }
 
 .thead,
@@ -460,7 +509,12 @@ function jump(listing: Listing) {
   display: grid;
   grid-template-columns: var(--cols);
   align-items: center;
-  min-width: 1120px;
+  min-width: 1180px;
+}
+
+.table-wrap.is-armor .thead,
+.table-wrap.is-armor .trow {
+  min-width: 1010px;
 }
 
 .thead {
@@ -483,12 +537,13 @@ function jump(listing: Listing) {
 .thead .c-price,
 .thead .c-bids,
 .thead .c-time,
+.thead .c-combat,
 .thead .c-jump {
   text-align: right;
 }
 
 .trow {
-  height: 34px;
+  height: 38px;
   border-bottom: 1px solid var(--line-soft);
   font-size: 12px;
 }
@@ -614,9 +669,58 @@ function jump(listing: Listing) {
   color: var(--bone-2);
 }
 
-.c-seller {
-  font-size: 11px;
+.c-combat {
+  text-align: right;
+  font-size: 11.5px;
+  color: var(--bone-2);
+}
+
+.c-trade {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  line-height: 1.34;
+  overflow: hidden;
+}
+
+.trader {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+}
+
+.role {
+  flex: 0 0 40px;
+  font-style: normal;
+  font-size: 9px;
   color: var(--bone-3);
+}
+
+.who {
+  min-width: 0;
+  font-size: 11px;
+  color: var(--bone-2);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.who:hover {
+  color: var(--verdigris);
+  text-decoration-color: var(--verdigris-line);
+}
+
+.who-none {
+  color: var(--bone-3);
+  text-decoration: none;
+}
+
+.trow.is-expired .c-trade {
+  opacity: 0.55;
 }
 
 .c-jump {

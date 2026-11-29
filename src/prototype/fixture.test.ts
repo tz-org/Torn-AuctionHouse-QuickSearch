@@ -69,6 +69,39 @@ describe('原型 fixture', () => {
     for (const l of LISTINGS) for (const b of l.bonuses) expect(BONUS_TYPES).toContain(b.type)
   })
 
+  it('每条都有卖家；无人出价时没有最高出价人', () => {
+    for (const l of LISTINGS) {
+      expect(l.seller.id).toBeGreaterThan(0)
+      expect(l.seller.name.length).toBeGreaterThan(0)
+      if (l.bids === 0) {
+        expect(l.buyer).toBeNull()
+      } else {
+        expect(l.buyer).not.toBeNull()
+        expect(l.buyer!.id).toBeGreaterThan(0)
+        expect(l.buyer!.name.length).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('覆盖有人出价与无人出价两种情况', () => {
+    expect(LISTINGS.some((l) => l.buyer !== null)).toBe(true)
+    expect(LISTINGS.some((l) => l.buyer === null)).toBe(true)
+  })
+
+  it('武器只有 damage / accuracy，护甲只有 armor', () => {
+    for (const l of LISTINGS) {
+      if (l.kind === 'Weapon') {
+        expect(l.stats.damage).not.toBeNull()
+        expect(l.stats.accuracy).not.toBeNull()
+        expect(l.stats.armor).toBeNull()
+      } else {
+        expect(l.stats.armor).not.toBeNull()
+        expect(l.stats.damage).toBeNull()
+        expect(l.stats.accuracy).toBeNull()
+      }
+    }
+  })
+
   it('价格与 quality 是合法数值', () => {
     for (const l of LISTINGS) {
       expect(Number.isSafeInteger(l.price)).toBe(true)

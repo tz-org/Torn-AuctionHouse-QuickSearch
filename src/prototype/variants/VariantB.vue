@@ -5,6 +5,7 @@ import { watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   BONUS_TYPES,
+  COMBAT_STATS,
   KIND_OPTIONS,
   RARITY_OPTIONS,
   SLOT_OPTIONS,
@@ -17,7 +18,9 @@ import {
   formatPrice,
   formatQuality,
   formatSnapshotAge,
+  formatStat,
   formatTimeLeft,
+  profileUrl,
   rarityLabel,
 } from '../format'
 import { useFilterPanel } from '../useFilterPanel'
@@ -192,6 +195,13 @@ function jump(listing: Listing) {
                 <span v-if="!listing.bonuses.length" class="none">无 bonus</span>
               </div>
 
+              <div class="combat">
+                <span v-for="stat in COMBAT_STATS[listing.kind]" :key="stat" class="stat">
+                  <span class="k num">{{ stat }}</span>
+                  <b class="v num">{{ formatStat(listing.stats[stat]) }}</b>
+                </span>
+              </div>
+
               <div class="figs">
                 <div class="fig">
                   <span class="k num">quality</span>
@@ -206,6 +216,35 @@ function jump(listing: Listing) {
                   <span class="v num">{{ listing.bids }}</span>
                 </div>
               </div>
+            </div>
+
+            <div class="trade">
+              <span class="trader">
+                <i class="role">卖家</i>
+                <a
+                  class="who"
+                  :href="profileUrl(listing.seller.id)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  :title="`打开 ${listing.seller.name} 的个人主页`"
+                >
+                  {{ listing.seller.name }}
+                </a>
+              </span>
+              <span class="trader">
+                <i class="role">最高出价</i>
+                <a
+                  v-if="listing.buyer"
+                  class="who"
+                  :href="profileUrl(listing.buyer.id)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  :title="`打开 ${listing.buyer.name} 的个人主页`"
+                >
+                  {{ listing.buyer.name }}
+                </a>
+                <span v-else class="who who-none">暂无出价</span>
+              </span>
             </div>
 
             <footer>
@@ -618,6 +657,78 @@ function jump(listing: Listing) {
   font-size: 11px;
   color: var(--bone-3);
   align-self: center;
+}
+
+.combat {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+
+.stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.stat .k {
+  font-size: 9.5px;
+  color: #8a8070;
+}
+
+.stat .v {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--bone);
+}
+
+.trade {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.trader {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.role {
+  flex: 0 0 40px;
+  font-style: normal;
+  font-size: 9.5px;
+  color: var(--bone-3);
+}
+
+.who {
+  min-width: 0;
+  font-size: 11px;
+  color: var(--bone-2);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.who:hover {
+  color: var(--verdigris);
+  text-decoration-color: var(--verdigris-line);
+}
+
+.who-none {
+  color: var(--bone-3);
+  text-decoration: none;
+}
+
+.card.is-expired .trade {
+  opacity: 0.5;
 }
 
 .figs {

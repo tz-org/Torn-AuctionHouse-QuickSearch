@@ -5,8 +5,10 @@ import {
   formatPrice,
   formatQuality,
   formatSnapshotAge,
+  formatStat,
   formatTimeLeft,
   pageOf,
+  profileUrl,
   rarityLabel,
   startOffsetOf,
 } from './format'
@@ -93,6 +95,24 @@ describe('跳转偏移', () => {
   it('空列表按第一页处理', () => {
     expect(pageOf(-1)).toBe(1)
     expect(startOffsetOf(-1)).toBe(0)
+  })
+})
+
+describe('damage / accuracy / armor 展示', () => {
+  it('最多两位小数，去掉无意义的尾零', () => {
+    expect(formatStat(40.81)).toBe('40.81')
+    expect(formatStat(44.8)).toBe('44.8')
+    expect(formatStat(100)).toBe('100')
+  })
+
+  it('该装备没有这项数值时显示占位符', () => {
+    expect(formatStat(null)).toBe('—')
+  })
+})
+
+describe('玩家主页链接', () => {
+  it('按 XID 构造 Torn 个人主页', () => {
+    expect(profileUrl(2776069)).toBe('https://www.torn.com/profiles.php?XID=2776069')
   })
 })
 
