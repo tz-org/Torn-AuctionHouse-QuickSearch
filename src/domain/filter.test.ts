@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matches } from './filter'
+import { emptyCriteria, matches } from './filter'
 import type { FilterCriteria, Listing } from './types'
 
 function listing(overrides: Partial<Listing> = {}): Listing {
@@ -301,5 +301,23 @@ describe('筛选：维度之间 AND', () => {
     const rifle = listing({ name: 'Rifle', rarity: 'orange', quality: 99 })
     expect(matches(rifle, criteria({ names: ['Rifle'], rarities: ['orange'], qualityMin: 100.01 }))).toBe(false)
     expect(matches(rifle, criteria({ names: ['Rifle'], rarities: ['orange'], qualityMax: 100 }))).toBe(true)
+  })
+})
+
+describe('空筛选条件', () => {
+  it('没有任何维度生效时，所有条目都通过', () => {
+    expect(matches(listing(), emptyCriteria())).toBe(true)
+    expect(matches(listing({ rarity: null, bonuses: [] }), emptyCriteria())).toBe(true)
+  })
+
+  it('每次返回独立的数组引用，避免两个类别的状态共享可变数组', () => {
+    const first = emptyCriteria()
+    const second = emptyCriteria()
+    first.names.push('Axe')
+    first.rarities.push('red')
+    first.bonusConditions.push({ type: 'Quicken', min: null, max: null })
+    expect(second.names).toEqual([])
+    expect(second.rarities).toEqual([])
+    expect(second.bonusConditions).toEqual([])
   })
 })

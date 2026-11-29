@@ -1,6 +1,19 @@
 // 筛选语义：维度之间 AND、维度内多选 OR。纯函数，无 I/O。
 import type { BonusCondition, FilterCriteria, Listing } from './types'
 
+/** 空筛选条件：每个维度都不生效。每次调用返回独立数组，供不同类别各自持有。 */
+export function emptyCriteria(): FilterCriteria {
+  return {
+    names: [],
+    slots: [],
+    rarities: [],
+    bonusConditions: [],
+    bonusSet: [],
+    qualityMin: null,
+    qualityMax: null,
+  }
+}
+
 /** 数值落在 [min, max]，null 端视为无界。 */
 function inRange(value: number, min: number | null, max: number | null): boolean {
   if (min !== null && value < min) return false
