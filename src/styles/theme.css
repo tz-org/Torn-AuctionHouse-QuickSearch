@@ -1,0 +1,333 @@
+/* PROTOTYPE 主题：暖炭底 + 旧铜绿强调，饱和色只留给 rarity。
+   三个变体共用这一套令牌，差异只允许出现在结构上。 */
+
+:root {
+  --ink: #12100d;
+  --ink-2: #17130f;
+  --ink-3: #1d1813;
+  --panel: #191510;
+  --line: #2b241c;
+  --line-soft: #221d16;
+
+  --bone: #e8e0d0;
+  --bone-2: #b3a892;
+  --bone-3: #7d7362;
+
+  --verdigris: #7eab9c;
+  --verdigris-dim: rgba(126, 171, 156, 0.14);
+  --verdigris-line: rgba(126, 171, 156, 0.42);
+
+  --r-yellow: #d8b24b;
+  --r-orange: #d9813e;
+  --r-red: #c9563f;
+
+  --mono: 'Cascadia Mono', 'JetBrains Mono', Consolas, 'Liberation Mono', ui-monospace, monospace;
+  --sans: 'Segoe UI', -apple-system, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+}
+
+html.dark {
+  color-scheme: dark;
+
+  --el-color-primary: #7eab9c;
+  --el-color-primary-light-3: #96bdb0;
+  --el-color-primary-light-5: #6a9083;
+  --el-color-primary-light-7: #40574f;
+  --el-color-primary-light-8: #2f423b;
+  --el-color-primary-light-9: #1f2b26;
+  --el-color-primary-dark-2: #9ec2b5;
+
+  --el-bg-color: #191510;
+  --el-bg-color-page: #12100d;
+  --el-bg-color-overlay: #201b15;
+
+  --el-text-color-primary: #e8e0d0;
+  --el-text-color-regular: #cfc5b3;
+  --el-text-color-secondary: #a99e8b;
+  --el-text-color-placeholder: #6f6657;
+  --el-text-color-disabled: #5c5448;
+
+  --el-border-color: #2b241c;
+  --el-border-color-light: #2b241c;
+  --el-border-color-lighter: #241f18;
+  --el-border-color-extra-light: #201b15;
+  --el-border-color-dark: #3a3227;
+
+  --el-fill-color-blank: #14110d;
+  --el-fill-color: #1d1813;
+  --el-fill-color-light: #201b15;
+  --el-fill-color-lighter: #241f18;
+  --el-fill-color-dark: #17130f;
+  --el-fill-color-darker: #12100d;
+
+  --el-border-radius-base: 2px;
+  --el-border-radius-small: 2px;
+  --el-border-radius-round: 999px;
+
+  --el-font-size-base: 13px;
+  --el-font-family: var(--sans);
+  --el-box-shadow-light: 0 0 0 1px #2b241c;
+  --el-box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+
+  --el-message-bg-color: #1d1813;
+  --el-message-border-color: #2b241c;
+  --el-message-text-color: #e8e0d0;
+
+  --el-disabled-bg-color: #1a1611;
+  --el-disabled-text-color: #5c5448;
+  --el-disabled-border-color: #241f18;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--ink);
+  color: var(--bone);
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: rgba(126, 171, 156, 0.28);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #3a3227 transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #332c23;
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: 6px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #463d30;
+  background-clip: content-box;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 1px solid var(--verdigris);
+  outline-offset: 2px;
+}
+
+.num {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* rarity 是本项目唯一的饱和色，映射成 --rarity 供各结构复用 */
+.r-yellow {
+  --rarity: var(--r-yellow);
+}
+
+.r-orange {
+  --rarity: var(--r-orange);
+}
+
+.r-red {
+  --rarity: var(--r-red);
+}
+
+.r-none {
+  --rarity: #3a3227;
+}
+
+.dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rarity);
+  flex: 0 0 auto;
+}
+
+/* ---------- Element Plus 局部改造 ---------- */
+
+.el-input__wrapper,
+.el-select__wrapper,
+.el-textarea__inner,
+.el-input-number .el-input__wrapper {
+  background-color: var(--ink-2);
+  box-shadow: 0 0 0 1px var(--line) inset;
+}
+
+.el-input__wrapper:hover,
+.el-select__wrapper:hover {
+  box-shadow: 0 0 0 1px #3a3227 inset;
+}
+
+.el-input__wrapper.is-focus,
+.el-select__wrapper.is-focused,
+.el-input-number .el-input__wrapper.is-focus {
+  box-shadow: 0 0 0 1px var(--verdigris) inset;
+}
+
+.el-input__inner,
+.el-select__selected-item,
+.el-select__placeholder {
+  font-size: 12px;
+}
+
+.el-select__wrapper {
+  min-height: 26px;
+  font-size: 12px;
+}
+
+.el-input__wrapper {
+  padding: 1px 8px;
+}
+
+.el-checkbox {
+  --el-checkbox-checked-bg-color: var(--verdigris);
+  --el-checkbox-checked-input-border-color: var(--verdigris);
+  --el-checkbox-checked-icon-color: #10201c;
+  --el-checkbox-input-border-color-hover: var(--verdigris);
+  height: 22px;
+  margin-right: 0;
+}
+
+.el-checkbox__label {
+  font-size: 12px;
+  color: var(--bone-2);
+  padding-left: 6px;
+}
+
+.el-checkbox__input.is-checked + .el-checkbox__label {
+  color: var(--bone);
+}
+
+.el-checkbox__inner {
+  background: var(--ink-2);
+  border-color: var(--line);
+}
+
+.el-checkbox-button__inner {
+  background: var(--ink-2);
+  border-color: var(--line);
+  color: var(--bone-2);
+  font-size: 12px;
+  padding: 3px 9px;
+}
+
+.el-checkbox-button.is-checked .el-checkbox-button__inner {
+  background: var(--verdigris);
+  border-color: var(--verdigris);
+  color: #10201c;
+  box-shadow: none;
+  font-weight: 600;
+}
+
+.el-switch {
+  --el-switch-on-color: var(--verdigris);
+  --el-switch-off-color: #332c23;
+}
+
+.el-switch__core {
+  border-color: transparent;
+}
+
+.el-input-number .el-input__inner {
+  text-align: left;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.el-button {
+  font-size: 12px;
+  --el-button-border-color: var(--line);
+  --el-button-bg-color: var(--ink-2);
+  --el-button-hover-bg-color: var(--ink-3);
+  --el-button-hover-border-color: #3a3227;
+  --el-button-hover-text-color: var(--bone);
+}
+
+.el-button--primary {
+  --el-button-bg-color: var(--verdigris);
+  --el-button-border-color: var(--verdigris);
+  --el-button-text-color: #0e1a16;
+  --el-button-hover-bg-color: #96bdb0;
+  --el-button-hover-border-color: #96bdb0;
+  --el-button-hover-text-color: #0e1a16;
+  --el-button-active-bg-color: #6a9083;
+  --el-button-active-border-color: #6a9083;
+  font-weight: 600;
+}
+
+.el-button--primary.is-disabled,
+.el-button--primary.is-disabled:hover,
+.el-button--primary.is-disabled:focus {
+  background: var(--ink-3);
+  border-color: var(--line);
+  color: var(--bone-3);
+}
+
+.el-popper.is-light {
+  background: var(--ink-3);
+  border-color: var(--line);
+  color: var(--bone);
+}
+
+.el-select-dropdown__item {
+  font-size: 12px;
+}
+
+.el-select-dropdown__item.is-hovering {
+  background: var(--ink-3);
+}
+
+.el-select-dropdown__item.is-selected {
+  color: var(--verdigris);
+  font-weight: 600;
+}
+
+.el-message {
+  font-size: 12px;
+}
+
+.el-tag {
+  --el-tag-bg-color: var(--ink-3);
+  --el-tag-border-color: var(--line);
+  --el-tag-text-color: var(--bone-2);
+  border-radius: 2px;
+  font-family: var(--mono);
+  font-size: 10px;
+  height: 18px;
+  padding: 0 5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
