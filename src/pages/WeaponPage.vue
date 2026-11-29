@@ -83,6 +83,13 @@ const jumpTargets = computed(() => jumpTargetsOf(joined.value, now.value))
 /** 名称候选只取当前快照里出现过的值，去重后按字母序。 */
 const nameOptions = computed(() => [...new Set(live.value.map((listing) => listing.name))].sort((a, b) => a.localeCompare(b)))
 
+/** bonus 类型候选同理：只列当前页真实出现过的类型，避免构造必然筛空的条件。 */
+const bonusTypes = computed(() =>
+  [...new Set(live.value.flatMap((listing) => listing.bonuses.map((bonus) => bonus.type)))].sort((a, b) =>
+    a.localeCompare(b),
+  ),
+)
+
 /** 槽位筛选依赖目录；未就绪时禁用并说明原因，而不是静默失效。 */
 const slotHint = computed(() => {
   if (catalogReady.value) return null
@@ -195,6 +202,7 @@ async function onRebuildCatalog() {
       v-if="snapshot"
       v-model="criteria"
       :name-options="nameOptions"
+      :bonus-types="bonusTypes"
       :slot-hint="slotHint"
       :rebuilding="catalogLoading"
       :catalog-error="catalogError ? API_ERROR_MESSAGES[catalogError.kind] : null"
