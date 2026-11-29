@@ -13,7 +13,7 @@ export interface BonusConditionDraft {
 export const QUALITY_ABOVE_100 = 100.01
 
 export function useFilterPanel() {
-  const nameQuery = ref('')
+  const nameChoice = ref<string[]>([])
   const slotChoice = ref<SlotCategory[]>([])
   const rarityChoice = ref<RarityFilter[]>([])
   const bonusConditions = ref<BonusConditionDraft[]>([])
@@ -42,7 +42,7 @@ export function useFilterPanel() {
   }
 
   function clearFilters() {
-    nameQuery.value = ''
+    nameChoice.value = []
     slotChoice.value = []
     rarityChoice.value = []
     bonusConditions.value = []
@@ -52,7 +52,7 @@ export function useFilterPanel() {
   }
 
   return {
-    nameQuery,
+    nameChoice,
     slotChoice,
     rarityChoice,
     bonusConditions,

@@ -5,6 +5,7 @@ import { watch } from 'vue'
 import {
   BONUS_TYPES,
   COMBAT_STATS,
+  ITEM_NAMES,
   KIND_OPTIONS,
   RARITY_OPTIONS,
   SLOT_OPTIONS,
@@ -25,7 +26,6 @@ import {
 import { useFilterPanel } from '../useFilterPanel'
 import { useListingPage } from '../useListingPage'
 import UiCheckGroup from '../../ui/UiCheckGroup.vue'
-import UiInput from '../../ui/UiInput.vue'
 import UiMultiSelect from '../../ui/UiMultiSelect.vue'
 import UiNumber from '../../ui/UiNumber.vue'
 import UiSelect from '../../ui/UiSelect.vue'
@@ -34,7 +34,7 @@ import { notImplemented } from '../../ui/toast'
 
 const { now, kind, showExpired, all, live, visible, pageById, countOf } = useListingPage()
 const {
-  nameQuery,
+  nameChoice,
   slotChoice,
   rarityChoice,
   bonusConditions,
@@ -102,7 +102,8 @@ function jump(listing: Listing) {
       <aside class="rail">
         <section class="sec">
           <h2>名称</h2>
-          <UiInput v-model="nameQuery" placeholder="包含匹配，不区分大小写" clearable aria-label="名称包含匹配" />
+          <UiMultiSelect v-model="nameChoice" :options="ITEM_NAMES" placeholder="选择装备名称" class="full" aria-label="按名称筛选，可多选" />
+          <p class="hint">输入以补全，可多选，命中任一</p>
         </section>
 
         <section v-if="kind === 'Weapon'" class="sec">
@@ -172,7 +173,7 @@ function jump(listing: Listing) {
             v-for="listing in visible"
             :key="listing.id"
             class="card"
-            :class="{ 'is-expired': listing.endTime <= now }"
+            :class="[`r-${listing.rarity ?? 'none'}`, { 'is-expired': listing.endTime <= now }]"
           >
             <div class="lot">
               <span class="lot-id num">#{{ listing.id }}</span>
@@ -298,7 +299,8 @@ function jump(listing: Listing) {
 
 .kind {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
+  justify-content: center;
   gap: 6px;
   height: 32px;
   padding: 0 12px;
@@ -306,6 +308,7 @@ function jump(listing: Listing) {
   color: var(--text-2);
   font-size: 13.5px;
   font-weight: 500;
+  line-height: 1;
   transition: background-color 120ms ease, color 120ms ease;
 }
 
@@ -513,14 +516,16 @@ function jump(listing: Listing) {
   display: flex;
   flex-direction: column;
   padding: 14px 16px 12px;
-  border: 1px solid var(--line);
+  /* 卡面跟着 rarity 走，扫一眼网格就能按颜色分层 */
+  border: 1px solid color-mix(in srgb, var(--rarity) 16%, var(--line));
   border-radius: 10px;
-  background: var(--surface);
-  transition: border-color 130ms ease, box-shadow 130ms ease;
+  background: var(--rarity-row);
+  transition: border-color 130ms ease, box-shadow 130ms ease, background-color 130ms ease;
 }
 
 .card:hover {
-  border-color: #cfcfd6;
+  border-color: color-mix(in srgb, var(--rarity) 32%, var(--line-strong));
+  background: var(--rarity-row-hover);
   box-shadow: 0 4px 16px rgba(24, 24, 27, 0.07);
 }
 
@@ -560,7 +565,7 @@ function jump(listing: Listing) {
 
 .meta .kind {
   padding-left: 8px;
-  border-left: 1px solid var(--line);
+  border-left: 1px solid color-mix(in srgb, var(--rarity) 18%, var(--line));
 }
 
 .bonuses {
@@ -578,7 +583,7 @@ function jump(listing: Listing) {
   height: 22px;
   padding: 0 8px;
   border-radius: 999px;
-  background: var(--surface-3);
+  background: rgba(255, 255, 255, 0.7);
 }
 
 .tag b {
@@ -604,7 +609,7 @@ function jump(listing: Listing) {
 .ledger {
   margin-top: auto;
   padding-top: 11px;
-  border-top: 1px solid var(--line-soft);
+  border-top: 1px solid color-mix(in srgb, var(--rarity) 16%, var(--line-soft));
 }
 
 .figs {
@@ -640,7 +645,7 @@ function jump(listing: Listing) {
   gap: 9px;
   margin-top: 10px;
   padding-top: 9px;
-  border-top: 1px solid var(--line-soft);
+  border-top: 1px solid color-mix(in srgb, var(--rarity) 16%, var(--line-soft));
 }
 
 .price-line .k {
@@ -669,7 +674,7 @@ function jump(listing: Listing) {
   gap: 2px;
   margin-top: 10px;
   padding-top: 9px;
-  border-top: 1px solid var(--line-soft);
+  border-top: 1px solid color-mix(in srgb, var(--rarity) 16%, var(--line-soft));
 }
 
 .trader {
@@ -748,7 +753,17 @@ function jump(listing: Listing) {
   font-size: 10.5px;
 }
 
-/* 已结束：内容退后，页脚的时间与标签保留 */
+/* 已结束：褪成灰卡，内容退后，页脚的时间与标签保留 */
+.card.is-expired {
+  background: var(--surface-2);
+  border-color: var(--line);
+}
+
+.card.is-expired:hover {
+  background: #f2f2f4;
+  border-color: var(--line-strong);
+}
+
 .card.is-expired .lot,
 .card.is-expired .lot-name,
 .card.is-expired .meta,

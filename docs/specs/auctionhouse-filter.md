@@ -45,7 +45,7 @@ Torn 的拍卖行（`amarket.php`）只能逐页翻：每页 10 条、按结束�
 
 ### 筛选
 
-21. 作为用户，我想按物品名称做不区分大小写的包含匹配，以便记得半个名字就能找到。
+21. 作为用户，我想按名称多选装备（输入即补全，候选来自当前快照出现过的名称），多个名称之间是 OR，以便同时盯住几件心仪的装备。
 22. 作为用户，我想多选槽位，多个槽位之间是 OR，以便同时看 Primary 和 Melee。
 23. 作为用户，我想多选 `rarity`（yellow / orange / red / 无），多选之间是 OR，以便按品级收窄。
 24. 作为用户，我想筛出 `rarity` 为 null 的条目（没有 bonus 的装备），以便专门看白板。
@@ -157,7 +157,7 @@ interface BonusCondition {
 }
 
 interface FilterCriteria {
-  nameQuery: string
+  names: string[]
   slots: SlotCategory[]
   rarities: Array<Rarity>
   bonusConditions: BonusCondition[]   // 0–2 行
@@ -172,7 +172,7 @@ interface FilterCriteria {
 物品 `l` 通过筛选，当且仅当以下全部成立：
 
 ```
-名称：l.name 包含 nameQuery（不区分大小写）；nameQuery 为空视为通过
+名称：names 为空 或 l.name ∈ names（多选命中任一，精确匹配）
 槽位：slots 为空 或 l.slot ∈ slots
 rarity：rarities 为空 或 l.rarity ∈ rarities（null 是合法选项）
 bonus 条件：对每个 c ∈ bonusConditions，

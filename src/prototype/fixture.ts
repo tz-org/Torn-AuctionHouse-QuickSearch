@@ -68,6 +68,9 @@ export const BONUS_TYPES: string[] = [...new Set(LISTINGS.flatMap((l) => l.bonus
   (a, b) => a.localeCompare(b),
 )
 
+/** 名称筛选的补全候选：本次快照出现过的装备名，去重后按字母序。 */
+export const ITEM_NAMES: string[] = [...new Set(LISTINGS.map((l) => l.name))].sort((a, b) => a.localeCompare(b))
+
 export const KIND_OPTIONS: Array<{ value: Kind; label: string }> = [
   { value: 'Weapon', label: '武器' },
   { value: 'Armor', label: '护甲' },

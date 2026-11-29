@@ -3,7 +3,6 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import VariantA from './prototype/variants/VariantA.vue'
 import VariantB from './prototype/variants/VariantB.vue'
-import VariantC from './prototype/variants/VariantC.vue'
 import { parseVariant, VARIANTS, variantOf, type VariantId } from './prototype/variant'
 import UiToaster from './ui/UiToaster.vue'
 
@@ -59,8 +58,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
     <main class="stage">
       <VariantA v-if="variant === 'a'" />
-      <VariantB v-else-if="variant === 'b'" />
-      <VariantC v-else />
+      <VariantB v-else />
     </main>
 
     <nav v-if="PROTOTYPE_MODE" class="switcher" aria-label="界面变体切换">

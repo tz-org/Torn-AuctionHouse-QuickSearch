@@ -5,6 +5,7 @@ import { computed, watch } from 'vue'
 import {
   BONUS_TYPES,
   COMBAT_STATS,
+  ITEM_NAMES,
   KIND_OPTIONS,
   RARITY_OPTIONS,
   SLOT_OPTIONS,
@@ -24,7 +25,6 @@ import {
 import { useFilterPanel } from '../useFilterPanel'
 import { useListingPage } from '../useListingPage'
 import UiChips from '../../ui/UiChips.vue'
-import UiInput from '../../ui/UiInput.vue'
 import UiMultiSelect from '../../ui/UiMultiSelect.vue'
 import UiNumber from '../../ui/UiNumber.vue'
 import UiSelect from '../../ui/UiSelect.vue'
@@ -33,7 +33,7 @@ import { notImplemented } from '../../ui/toast'
 
 const { now, kind, showExpired, visible, pageById, expiredCount, countOf } = useListingPage()
 const {
-  nameQuery,
+  nameChoice,
   slotChoice,
   rarityChoice,
   bonusConditions,
@@ -100,7 +100,7 @@ function jump(listing: Listing) {
     </div>
 
     <div class="filters">
-      <UiInput v-model="nameQuery" class="f-name" placeholder="名称" clearable aria-label="名称包含匹配" />
+      <UiMultiSelect v-model="nameChoice" :options="ITEM_NAMES" placeholder="名称" class="f-name" aria-label="按名称筛选，可多选" />
 
       <template v-if="kind === 'Weapon'">
         <UiChips v-model="slotChoice" :options="slotChips" class="chips" aria-label="槽位" />
@@ -171,7 +171,7 @@ function jump(listing: Listing) {
         v-for="listing in visible"
         :key="listing.id"
         class="trow"
-        :class="{ 'is-expired': listing.endTime <= now }"
+        :class="[`r-${listing.rarity ?? 'none'}`, { 'is-expired': listing.endTime <= now }]"
       >
         <span class="c-id num">#{{ listing.id }}</span>
         <span class="c-item">
@@ -277,7 +277,8 @@ function jump(listing: Listing) {
 
 .kind {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
+  justify-content: center;
   gap: 6px;
   height: 32px;
   padding: 0 12px;
@@ -285,6 +286,7 @@ function jump(listing: Listing) {
   color: var(--text-2);
   font-size: 13.5px;
   font-weight: 500;
+  line-height: 1;
   transition: background-color 120ms ease, color 120ms ease;
 }
 
@@ -343,7 +345,7 @@ function jump(listing: Listing) {
 }
 
 .f-name {
-  width: 140px;
+  width: 168px;
 }
 
 .filters .chips {
@@ -505,7 +507,9 @@ function jump(listing: Listing) {
 
 .trow {
   height: 42px;
-  border-bottom: 1px solid var(--line-soft);
+  /* 行底色直接取 rarity：黄 / 橙 / 红 / 无，让稀有度在扫视时先于文字被读到 */
+  background: var(--rarity-row);
+  border-bottom: 1px solid color-mix(in srgb, var(--rarity) 12%, var(--line-soft));
   font-size: 12.5px;
   transition: background-color 90ms ease;
 }
@@ -515,11 +519,16 @@ function jump(listing: Listing) {
 }
 
 .trow:hover {
-  background: var(--surface-2);
+  background: var(--rarity-row-hover);
 }
 
 .trow.is-expired {
-  background: #fcfcfd;
+  background: var(--surface-2);
+  border-bottom-color: var(--line-soft);
+}
+
+.trow.is-expired:hover {
+  background: #f2f2f4;
 }
 
 .trow > span {

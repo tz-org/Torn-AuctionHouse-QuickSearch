@@ -132,25 +132,34 @@ a {
   font-feature-settings: 'tnum' 1, 'zero' 1;
 }
 
-/* rarity 映射成 --rarity / --rarity-bg，供三种结构复用 */
+/* rarity 映射：--rarity 用于文字/圆点，--rarity-bg 用于徽章，
+   --rarity-row / -hover 用于整行或整卡底色（比徽章底再深一档，才看得出行与行的差别）。 */
 .r-yellow {
   --rarity: var(--r-yellow);
   --rarity-bg: #fdf6e3;
+  --rarity-row: #fbf1cf;
+  --rarity-row-hover: #f7e8b8;
 }
 
 .r-orange {
   --rarity: var(--r-orange);
   --rarity-bg: #fff1e8;
+  --rarity-row: #fce2cf;
+  --rarity-row-hover: #fad4b8;
 }
 
 .r-red {
   --rarity: var(--r-red);
   --rarity-bg: #fdeeee;
+  --rarity-row: #fbdcdc;
+  --rarity-row-hover: #f8cdcd;
 }
 
 .r-none {
   --rarity: var(--text-3);
   --rarity-bg: #f4f4f5;
+  --rarity-row: #f3f3f4;
+  --rarity-row-hover: #ebebee;
 }
 
 .dot {
@@ -162,7 +171,7 @@ a {
   flex: 0 0 auto;
 }
 
-/* rarity 徽章：淡色底 + 同色字，三种结构统一读法 */
+/* rarity 徽章：行/卡已经染了同色底，徽章改半透明白才不会撞色 */
 .rarity-pill {
   display: inline-flex;
   align-items: center;
@@ -170,7 +179,7 @@ a {
   height: 20px;
   padding: 0 8px 0 7px;
   border-radius: 999px;
-  background: var(--rarity-bg);
+  background: rgba(255, 255, 255, 0.72);
   color: var(--rarity);
   font-size: 11px;
   font-weight: 500;
