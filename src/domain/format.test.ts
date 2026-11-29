@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  formatClock,
   formatDuration,
   formatPrice,
   formatQuality,
@@ -101,13 +100,8 @@ describe('rarity 展示', () => {
   })
 })
 
-describe('绝对时刻展示', () => {
-  it('按本地时区显示月-日 时:分', () => {
-    const ts = Math.floor(new Date(2026, 10, 30, 4, 12).getTime() / 1000)
-    expect(formatClock(ts)).toBe('11-30 04:12')
-  })
-
-  it('页头短时刻只显示 时:分', () => {
+describe('页头短时刻展示', () => {
+  it('只显示 时:分', () => {
     const ts = Math.floor(new Date(2026, 10, 30, 4, 12).getTime() / 1000)
     expect(formatTimeOfDay(ts)).toBe('04:12')
   })

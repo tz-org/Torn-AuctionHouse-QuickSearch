@@ -59,8 +59,7 @@ export function matches(listing: Listing, criteria: FilterCriteria): boolean {
     return false
 
   // quality：闭区间，null 端视为无界。
-  if (criteria.qualityMin !== null && listing.quality < criteria.qualityMin) return false
-  if (criteria.qualityMax !== null && listing.quality > criteria.qualityMax) return false
+  if (!inRange(listing.quality, criteria.qualityMin, criteria.qualityMax)) return false
 
   return true
 }

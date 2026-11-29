@@ -238,3 +238,93 @@ describe('物品目录状态：重建', () => {
     expect(state.catalog.value.size).toBe(0)
   })
 })
+
+describe('物品目录状态：完整性', () => {
+  it('全部收录时完整', async () => {
+    const store = memoryStore(stored([entry({ itemId: 8 })]))
+    const fetcher = source()
+
+    const state = useCatalog({ source: fetcher, storage: store })
+    await state.ensure('k', [listing({ itemId: 8 })])
+
+    expect(state.ready.value).toBe(true)
+    expect(state.complete.value).toBe(true)
+    expect(state.missingCount.value).toBe(0)
+  })
+
+  it('补全成功后将未收录 id 计入目录，恢复完整', async () => {
+    const store = memoryStore(stored([entry({ itemId: 8 })]))
+    const fetcher = source({
+      fetchItemsByIds: vi.fn(async (_key: string, ids: number[]) =>
+        ids.map((id) => entry({ itemId: id, name: `Item ${id}` })),
+      ),
+    })
+
+    const state = useCatalog({ source: fetcher, storage: store })
+    await state.ensure('k', [listing({ itemId: 8 }), listing({ id: 2, itemId: 99 })])
+
+    expect(state.complete.value).toBe(true)
+    expect(state.missingCount.value).toBe(0)
+  })
+
+  it('补全失败时目录不完整，报告去重后的缺失 id 数', async () => {
+    const store = memoryStore(stored([entry({ itemId: 8 })]))
+    const fetcher = source({
+      fetchItemsByIds: vi.fn(async () => {
+        throw new ApiError('rate-limited')
+      }),
+    })
+
+    const state = useCatalog({ source: fetcher, storage: store })
+    await state.ensure('k', [
+      listing({ itemId: 8 }),
+      listing({ id: 2, itemId: 99 }),
+      listing({ id: 3, itemId: 99 }),
+      listing({ id: 4, itemId: 100 }),
+    ])
+
+    // 列表仍可展示，但槽位筛选必须知道有 2 个 itemId 没补上。
+    expect(state.ready.value).toBe(true)
+    expect(state.complete.value).toBe(false)
+    expect(state.missingCount.value).toBe(2)
+  })
+
+  it('补全失败后，缺失 id 从后续快照消失时恢复完整', async () => {
+    const store = memoryStore(stored([entry({ itemId: 8 })]))
+    const fetcher = source({
+      fetchItemsByIds: vi.fn(async () => {
+        throw new ApiError('rate-limited')
+      }),
+    })
+
+    const state = useCatalog({ source: fetcher, storage: store })
+    await state.ensure('k', [listing({ itemId: 8 }), listing({ id: 2, itemId: 99 })])
+    expect(state.complete.value).toBe(false)
+
+    await state.ensure('k', [listing({ itemId: 8 })])
+
+    expect(state.complete.value).toBe(true)
+    expect(state.missingCount.value).toBe(0)
+  })
+
+  it('补全失败后重建目录成功，恢复完整', async () => {
+    const store = memoryStore(stored([entry({ itemId: 8 })]))
+    const fetcher = source({
+      fetchCatalog: vi.fn(async () => [entry({ itemId: 8 }), entry({ itemId: 99, name: 'Item 99' })]),
+      fetchItemsByIds: vi.fn(async () => {
+        throw new ApiError('network')
+      }),
+    })
+
+    const state = useCatalog({ source: fetcher, storage: store })
+    await state.ensure('k', [listing({ itemId: 8 }), listing({ id: 2, itemId: 99 })])
+    expect(state.complete.value).toBe(false)
+    expect(state.missingCount.value).toBe(1)
+
+    await state.rebuild('k')
+
+    expect(state.ready.value).toBe(true)
+    expect(state.complete.value).toBe(true)
+    expect(state.missingCount.value).toBe(0)
+  })
+})

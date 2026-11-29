@@ -73,7 +73,7 @@ describe('快照：加载', () => {
     const state = useSnapshot(client)
     await state.load('key')
 
-    await state.refresh('key')
+    await state.load('key')
 
     expect(state.error.value?.kind).toBe('network')
     expect(state.error.value?.page).toBe(4)
@@ -88,7 +88,7 @@ describe('快照：刷新语义', () => {
     const state = useSnapshot(client)
     await state.load('key')
 
-    await state.refresh('key')
+    await state.load('key')
 
     expect(state.notice.value).toBe('unchanged')
     expect(state.snapshot.value).toBe(first)
@@ -100,7 +100,7 @@ describe('快照：刷新语义', () => {
     const state = useSnapshot(client)
     await state.load('key')
 
-    await state.refresh('key')
+    await state.load('key')
 
     expect(state.notice.value).toBe('updated')
     expect(state.snapshot.value?.generatedAt).toBe(2000)
@@ -115,8 +115,8 @@ describe('快照：刷新语义', () => {
     const fetchOngoingListings = vi.fn(() => pending)
     const state = useSnapshot({ fetchOngoingListings })
 
-    const first = state.refresh('key')
-    const second = state.refresh('key')
+    const first = state.load('key')
+    const second = state.load('key')
     release(snapshot(1000))
     await Promise.all([first, second])
 

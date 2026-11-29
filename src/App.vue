@@ -20,10 +20,12 @@ import UiToaster from './ui/UiToaster.vue'
 const client = createApiClient()
 const now = useNow()
 const { key, error: keyError, validating, save, clear } = useApiKey({ validator: client })
-const { snapshot, error, notice, loaded, page, loading, load, refresh } = useSnapshot(client)
+const { snapshot, error, notice, loaded, page, loading, load } = useSnapshot(client)
 const {
   catalog,
   ready: catalogReady,
+  complete: catalogComplete,
+  missingCount: catalogMissing,
   loading: catalogLoading,
   error: catalogError,
   ensure: ensureCatalog,
@@ -69,14 +71,10 @@ async function onSubmit(raw: string) {
   await save(raw)
 }
 
-function retry() {
+/** 重试与刷新同义：全量重拉并比较 timestamp。 */
+function reload() {
   if (!key.value) return
-  void refresh(key.value)
-}
-
-function onRefresh() {
-  if (!key.value) return
-  void refresh(key.value)
+  void load(key.value)
 }
 
 async function onRebuildCatalog() {
@@ -126,7 +124,7 @@ async function onRebuildCatalog() {
             {{ notice === 'unchanged' ? '数据未更新' : '已有新数据' }}
           </span>
 
-          <button type="button" class="btn btn-quiet" :disabled="loading" @click="onRefresh">
+          <button type="button" class="btn btn-quiet" :disabled="loading" @click="reload">
             {{ loading ? '刷新中…' : '刷新' }}
           </button>
           <button type="button" class="btn btn-quiet" @click="clear">清除 key</button>
@@ -139,7 +137,7 @@ async function onRebuildCatalog() {
         <span v-if="error.kind === 'insufficient-permission'" class="alert-hint">
           去 Torn 的 API key 设置页把权限调到 public 或以上。
         </span>
-        <button type="button" class="btn" :disabled="loading" @click="retry">重试</button>
+        <button type="button" class="btn" :disabled="loading" @click="reload">重试</button>
         <button
           v-if="error.kind === 'invalid-key' || error.kind === 'insufficient-permission'"
           type="button"
@@ -161,6 +159,8 @@ async function onRebuildCatalog() {
         :error="error"
         :catalog="catalog"
         :catalog-ready="catalogReady"
+        :catalog-complete="catalogComplete"
+        :catalog-missing="catalogMissing"
         :catalog-loading="catalogLoading"
         :catalog-error="catalogError"
         v-model:criteria="criteria"
