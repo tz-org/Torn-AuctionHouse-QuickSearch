@@ -1,82 +1,175 @@
 <script setup lang="ts">
-// PROTOTYPE 外壳：顶部局限说明 + 底部变体切换条（仅开发构建出现）。
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import VariantA from './prototype/variants/VariantA.vue'
-import VariantB from './prototype/variants/VariantB.vue'
-import { parseVariant, VARIANTS, variantOf, type VariantId } from './prototype/variant'
+// 生产外壳：唯一的数据源（key / 快照 / 目录 / 时钟）+ 武器 / 护甲 tab。
+// 两个页面共享同一份快照，切 tab 不触发任何网络请求；筛选状态按 kind 各自保留。
+import { computed, ref, watch } from 'vue'
+import { createApiClient } from './api/client'
+import { API_ERROR_MESSAGES } from './api/errors'
+import { formatSnapshotAge, formatTimeOfDay } from './domain/format'
+import { isExpired } from './domain/jump'
+import type { Kind } from './domain/types'
+import { useApiKey } from './state/useApiKey'
+import { useCatalog } from './state/useCatalog'
+import { useFilterStates } from './state/useFilterStates'
+import { useNow } from './state/useNow'
+import { useSnapshot } from './state/useSnapshot'
+import { toast } from './ui/toast'
+import KeyGate from './components/KeyGate.vue'
+import ListingPage from './pages/ListingPage.vue'
 import UiToaster from './ui/UiToaster.vue'
 
-const PROTOTYPE_MODE = import.meta.env.DEV
+const client = createApiClient()
+const now = useNow()
+const { key, error: keyError, validating, save, clear } = useApiKey({ validator: client })
+const { snapshot, error, notice, loaded, page, loading, load } = useSnapshot(client)
+const {
+  catalog,
+  ready: catalogReady,
+  complete: catalogComplete,
+  missingCount: catalogMissing,
+  loading: catalogLoading,
+  error: catalogError,
+  ensure: ensureCatalog,
+  rebuild: rebuildCatalog,
+} = useCatalog({ source: client })
 
-const variant = ref<VariantId>(PROTOTYPE_MODE ? parseVariant(window.location.search) : 'a')
-const current = computed(() => variantOf(variant.value))
+const activeKind = ref<Kind>('Weapon')
+const { criteria, showExpired } = useFilterStates(activeKind)
 
-function select(id: VariantId) {
-  variant.value = id
-  if (!PROTOTYPE_MODE) return
-  const url = new URL(window.location.href)
-  url.searchParams.set('variant', id)
-  history.replaceState(null, '', url)
+/** tab 上的「未结束条目数」：只按类别计数，不受筛选与「显示已结束」影响。 */
+const liveCounts = computed<Record<Kind, number>>(() => {
+  const counts: Record<Kind, number> = { Weapon: 0, Armor: 0 }
+  for (const listing of snapshot.value?.listings ?? []) {
+    if (!isExpired(listing, now.value)) counts[listing.kind] += 1
+  }
+  return counts
+})
+
+watch(
+  key,
+  (value) => {
+    if (value) void load(value)
+  },
+  { immediate: true },
+)
+
+// 快照到位时建目录；目录就绪后再补一次，覆盖「加载期间又来了新快照」的情况。
+watch(
+  [key, () => snapshot.value],
+  () => {
+    if (!key.value || !snapshot.value) return
+    void ensureCatalog(key.value, snapshot.value.listings)
+  },
+  { immediate: true },
+)
+
+watch(catalogReady, (ready) => {
+  if (!ready || !key.value || !snapshot.value) return
+  void ensureCatalog(key.value, snapshot.value.listings)
+})
+
+async function onSubmit(raw: string) {
+  await save(raw)
 }
 
-const EDITABLE = 'input, textarea, select, [contenteditable="true"], [contenteditable=""]'
-
-function onKeydown(event: KeyboardEvent) {
-  if (!PROTOTYPE_MODE) return
-  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-  const target = event.target as HTMLElement | null
-  if (target?.closest?.(EDITABLE)) return
-  event.preventDefault()
-  const index = VARIANTS.findIndex((v) => v.id === variant.value)
-  const step = event.key === 'ArrowRight' ? 1 : VARIANTS.length - 1
-  select(VARIANTS[(index + step) % VARIANTS.length].id)
+/** 重试与刷新同义：全量重拉并比较 timestamp。 */
+function reload() {
+  if (!key.value) return
+  void load(key.value)
 }
 
-onMounted(() => window.addEventListener('keydown', onKeydown))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
+async function onRebuildCatalog() {
+  if (!key.value) return
+  await rebuildCatalog(key.value)
+  toast(catalogError.value ? API_ERROR_MESSAGES[catalogError.value.kind] : '物品目录已重建')
+}
 </script>
 
 <template>
   <div class="shell">
-    <header class="proto-strip">
-      <span class="proto-tag">PROTOTYPE</span>
-      <p class="proto-note">
-        <span>假数据，60 条取自真实快照</span>
-        <i class="sep" />
-        <span>筛选控件不生效</span>
-        <i class="sep" />
-        <span>拍卖行跳转是死链</span>
-        <i class="sep" />
-        <span>玩家名指向真实主页</span>
-      </p>
-      <span class="proto-current">
-        <b class="num">{{ current.letter }}</b>
-        <span>{{ current.name }}</span>
-      </span>
-    </header>
+    <KeyGate v-if="!key" :error="keyError" :validating="validating" @submit="onSubmit" />
 
-    <main class="stage">
-      <VariantA v-if="variant === 'a'" />
-      <VariantB v-else />
+    <main v-else class="app">
+      <div class="bar">
+        <div class="kinds" role="tablist" aria-label="装备分类">
+          <button
+            type="button"
+            class="kind"
+            :class="{ 'is-active': activeKind === 'Weapon' }"
+            role="tab"
+            :aria-selected="activeKind === 'Weapon'"
+            @click="activeKind = 'Weapon'"
+          >
+            武器 <b v-if="snapshot" class="tab-count num">{{ liveCounts.Weapon }}</b>
+          </button>
+          <button
+            type="button"
+            class="kind"
+            :class="{ 'is-active': activeKind === 'Armor' }"
+            role="tab"
+            :aria-selected="activeKind === 'Armor'"
+            @click="activeKind = 'Armor'"
+          >
+            护甲 <b v-if="snapshot" class="tab-count num">{{ liveCounts.Armor }}</b>
+          </button>
+        </div>
+
+        <div class="snapshot">
+          <template v-if="snapshot">
+            <span>数据截至 <b class="num">{{ formatTimeOfDay(snapshot.generatedAt) }}</b></span>
+            <span class="age num">{{ formatSnapshotAge(now, snapshot.generatedAt) }}</span>
+          </template>
+          <span v-else class="age">尚未加载</span>
+
+          <span v-if="notice" class="notice" :class="notice">
+            {{ notice === 'unchanged' ? '数据未更新' : '已有新数据' }}
+          </span>
+
+          <button type="button" class="btn btn-quiet" :disabled="loading" @click="reload">
+            {{ loading ? '刷新中…' : '刷新' }}
+          </button>
+          <button type="button" class="btn btn-quiet" @click="clear">清除 key</button>
+        </div>
+      </div>
+
+      <div v-if="error" class="alert" role="alert">
+        <span class="alert-msg">{{ API_ERROR_MESSAGES[error.kind] }}</span>
+        <span v-if="error.page" class="alert-page num">第 {{ error.page }} 页失败</span>
+        <span v-if="error.kind === 'insufficient-permission'" class="alert-hint">
+          去 Torn 的 API key 设置页把权限调到 public 或以上。
+        </span>
+        <button type="button" class="btn" :disabled="loading" @click="reload">重试</button>
+        <button
+          v-if="error.kind === 'invalid-key' || error.kind === 'insufficient-permission'"
+          type="button"
+          class="btn btn-quiet"
+          @click="clear"
+        >
+          重新输入 key
+        </button>
+      </div>
+
+      <!-- 首次加载与刷新都要能看到进度：前者没有旧快照，旧条件是 loading && snapshot，会静默。 -->
+      <div v-if="loading" class="progress">
+        已加载 <b class="num">{{ loaded }}</b> 条 · 第 <b class="num">{{ Math.max(page, 1) }}</b> 页
+      </div>
+
+      <ListingPage
+        :kind="activeKind"
+        :snapshot="snapshot"
+        :loading="loading"
+        :error="error"
+        :catalog="catalog"
+        :catalog-ready="catalogReady"
+        :catalog-complete="catalogComplete"
+        :catalog-missing="catalogMissing"
+        :catalog-loading="catalogLoading"
+        :catalog-error="catalogError"
+        v-model:criteria="criteria"
+        v-model:show-expired="showExpired"
+        :now="now"
+        @rebuild="onRebuildCatalog"
+      />
     </main>
-
-    <nav v-if="PROTOTYPE_MODE" class="switcher" aria-label="界面变体切换">
-      <button
-        v-for="item in VARIANTS"
-        :key="item.id"
-        type="button"
-        class="switch-item"
-        :class="{ 'is-active': item.id === variant }"
-        :aria-pressed="item.id === variant"
-        :title="item.note"
-        @click="select(item.id)"
-      >
-        <span class="switch-letter num">{{ item.letter }}</span>
-        <span class="switch-name">{{ item.name }}</span>
-      </button>
-      <span class="switch-hint num" aria-hidden="true">← →</span>
-    </nav>
 
     <UiToaster />
   </div>
@@ -90,130 +183,128 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   overflow: hidden;
 }
 
-/* 借 weav3r 那条蓝色公告带的形态：淡蓝底、蓝字，不抢内容 */
-.proto-strip {
+.app {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+  padding: 6px 18px 20px;
+}
+
+/* ---------- 顶部：分类页签 + 快照信息 ---------- */
+
+.bar {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 12px;
-  height: 34px;
-  padding: 0 18px;
-  border-bottom: 1px solid #dbe7fd;
-  background: #eff4fe;
-  color: #3f5f9e;
+  gap: 18px;
+  height: 40px;
+}
+
+.kinds {
+  display: flex;
+  gap: 4px;
+}
+
+.kind {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 7px;
+  color: var(--accent-strong);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.kind.is-active {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+.tab-count {
   font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-3);
+}
+
+.kind.is-active .tab-count {
+  color: var(--text-2);
+}
+
+.snapshot {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--text-3);
   white-space: nowrap;
 }
 
-.proto-tag {
-  padding: 0 8px;
-  border-radius: 999px;
-  background: var(--accent);
-  color: #fff;
-  font-family: var(--mono);
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  line-height: 18px;
-}
-
-.proto-note {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.sep {
-  width: 1px;
-  height: 10px;
-  background: #c9d9f8;
-}
-
-.proto-current {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 7px;
-  color: var(--accent-strong);
-  font-size: 11.5px;
+.snapshot b {
+  color: var(--text-2);
   font-weight: 500;
 }
 
-.proto-current b {
-  font-size: 10px;
-  font-weight: 600;
+.age {
+  color: var(--text-3);
 }
 
-.stage {
-  flex: 1 1 auto;
-  min-height: 0;
-  position: relative;
-}
-
-.switcher {
-  position: fixed;
-  left: 50%;
-  bottom: 16px;
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 10px 30px rgba(24, 24, 27, 0.12), 0 1px 3px rgba(24, 24, 27, 0.06);
-  backdrop-filter: blur(10px);
-}
-
-.switch-item {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  height: 32px;
-  padding: 0 13px;
-  border-radius: 8px;
-  color: var(--text-2);
-  transition: background-color 120ms ease, color 120ms ease;
-}
-
-.switch-item:hover {
-  background: var(--surface-3);
-  color: var(--text);
-}
-
-.switch-item.is-active {
+.notice {
+  padding: 2px 8px;
+  border-radius: 999px;
   background: var(--accent-soft);
   color: var(--accent-strong);
+  font-size: 11.5px;
 }
 
-.switch-letter {
-  font-size: 10px;
-  font-weight: 600;
+.notice.unchanged {
+  background: var(--surface-3);
+  color: var(--text-2);
 }
 
-.switch-name {
+/* ---------- 提示与进度 ---------- */
+
+.alert {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid #f6d5d5;
+  border-radius: 9px;
+  background: #fdf5f5;
+  color: var(--bad);
   font-size: 12.5px;
 }
 
-.switch-hint {
-  margin-left: 2px;
-  padding: 0 9px 0 8px;
-  border-left: 1px solid var(--line);
+.alert-page {
   color: var(--text-3);
-  font-size: 10px;
+  font-size: 11.5px;
 }
 
-@media (max-width: 720px) {
-  .switch-name {
-    display: none;
-  }
+.alert-hint {
+  color: var(--text-2);
+}
 
-  .proto-note span:nth-of-type(1) {
-    display: none;
-  }
+.alert .btn {
+  margin-left: auto;
+}
+
+.progress {
+  flex: 0 0 auto;
+  padding: 0 4px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.progress b {
+  color: var(--text-2);
+  font-weight: 500;
 }
 </style>
