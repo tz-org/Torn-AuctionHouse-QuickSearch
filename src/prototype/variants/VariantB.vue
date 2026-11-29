@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // PROTOTYPE 变体 B：常驻筛选侧栏 + 拍品卡片。
 // 目标不是一屏塞满，而是可浏览、可扫视：一屏约 9 张卡，bonus 是卡内注释标签。
-import { watch } from 'vue'
+import { computed } from 'vue'
 import {
-  BONUS_TYPES,
+  BONUS_TYPES_BY_KIND,
   COMBAT_STATS,
-  ITEM_NAMES,
+  ITEM_NAMES_BY_KIND,
   KIND_OPTIONS,
   RARITY_OPTIONS,
   SLOT_OPTIONS,
@@ -46,7 +46,11 @@ const {
   removeBonusCondition,
   applyQualityAbove100,
   clearFilters,
-} = useFilterPanel()
+} = useFilterPanel(kind)
+
+/** 名称补全与 bonus 类型都只看当前页，护甲不该出现武器词条。 */
+const itemNames = computed(() => ITEM_NAMES_BY_KIND[kind.value])
+const bonusTypes = computed(() => BONUS_TYPES_BY_KIND[kind.value])
 
 const slotChecks = SLOT_OPTIONS.map((slot) => ({ value: slot, label: slot }))
 const rarityChecks = RARITY_OPTIONS.map((option) => ({
@@ -55,11 +59,6 @@ const rarityChecks = RARITY_OPTIONS.map((option) => ({
   dot: `r-${option.value}`,
   tone: `r-${option.value}`,
 }))
-
-// 护甲没有槽位概念，切过去时清掉武器页的槽位选择。
-watch(kind, (next) => {
-  if (next === 'Armor') slotChoice.value = []
-})
 
 /** 十五分钟内结束的标红。 */
 function isSoon(listing: Listing) {
@@ -102,7 +101,7 @@ function jump(listing: Listing) {
       <aside class="rail">
         <section class="sec">
           <h2>名称</h2>
-          <UiMultiSelect v-model="nameChoice" :options="ITEM_NAMES" placeholder="选择装备名称" class="full" aria-label="按名称筛选，可多选" />
+          <UiMultiSelect v-model="nameChoice" :options="itemNames" placeholder="选择装备名称" class="full" aria-label="按名称筛选，可多选" />
           <p class="hint">输入以补全，可多选，命中任一</p>
         </section>
 
@@ -143,7 +142,7 @@ function jump(listing: Listing) {
         <section class="sec">
           <h2>bonus 集合</h2>
           <p class="hint">命中任一即可，与上面的条件为 AND</p>
-          <UiMultiSelect v-model="bonusSet" :options="BONUS_TYPES" placeholder="选择一批类型" class="full" />
+          <UiMultiSelect v-model="bonusSet" :options="bonusTypes" placeholder="选择一批类型" class="full" />
         </section>
 
         <section class="sec">

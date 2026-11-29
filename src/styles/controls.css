@@ -363,6 +363,13 @@
   overflow: auto;
 }
 
+/* 已勾选与未勾选之间的分界：置顶区不是「搜出来的」，得能看出来 */
+.ui-option-sep {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--line);
+}
+
 .ui-option {
   display: flex;
   align-items: center;

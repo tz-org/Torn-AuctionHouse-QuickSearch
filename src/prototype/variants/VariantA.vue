@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // PROTOTYPE 变体 A：高密度拍卖台账。
 // 顶部一条命令带，下方全宽表格，列对齐固定；目标是一屏看到最多条目。
-import { computed, watch } from 'vue'
+import { computed } from 'vue'
 import {
-  BONUS_TYPES,
+  BONUS_TYPES_BY_KIND,
   COMBAT_STATS,
-  ITEM_NAMES,
+  ITEM_NAMES_BY_KIND,
   KIND_OPTIONS,
   RARITY_OPTIONS,
   SLOT_OPTIONS,
@@ -45,21 +45,19 @@ const {
   removeBonusCondition,
   applyQualityAbove100,
   clearFilters,
-} = useFilterPanel()
+} = useFilterPanel(kind)
 
 /** 表头与单元格共用同一份「这类装备看哪几项」的次序。 */
 const combatStats = computed(() => COMBAT_STATS[kind.value])
+/** 名称补全与 bonus 类型都只看当前页，护甲不该出现武器词条。 */
+const itemNames = computed(() => ITEM_NAMES_BY_KIND[kind.value])
+const bonusTypes = computed(() => BONUS_TYPES_BY_KIND[kind.value])
 const slotChips = SLOT_OPTIONS.map((slot) => ({ value: slot, label: slot }))
 const rarityChips = RARITY_OPTIONS.map((option) => ({
   value: option.value,
   label: option.label,
   dot: `r-${option.value}`,
 }))
-
-// 护甲没有槽位概念，切过去时清掉武器页的槽位选择。
-watch(kind, (next) => {
-  if (next === 'Armor') slotChoice.value = []
-})
 
 /** 十五分钟内结束的标红，别让整屏徽章都在叫。 */
 function isSoon(listing: Listing) {
@@ -100,7 +98,7 @@ function jump(listing: Listing) {
     </div>
 
     <div class="filters">
-      <UiMultiSelect v-model="nameChoice" :options="ITEM_NAMES" placeholder="名称" class="f-name" aria-label="按名称筛选，可多选" />
+      <UiMultiSelect v-model="nameChoice" :options="itemNames" placeholder="名称" class="f-name" aria-label="按名称筛选，可多选" />
 
       <template v-if="kind === 'Weapon'">
         <UiChips v-model="slotChoice" :options="slotChips" class="chips" aria-label="槽位" />
@@ -128,7 +126,7 @@ function jump(listing: Listing) {
         + bonus 条件
       </button>
 
-      <UiMultiSelect v-model="bonusSet" :options="BONUS_TYPES" placeholder="bonus 集合" class="b-set" />
+      <UiMultiSelect v-model="bonusSet" :options="bonusTypes" placeholder="bonus 集合" class="b-set" />
 
       <div class="quality">
         <span class="q-label num">quality</span>

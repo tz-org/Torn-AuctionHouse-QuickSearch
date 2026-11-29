@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { AGE_AT_LOAD, BONUS_TYPES, LISTINGS, SESSION_ANCHOR, SNAPSHOT_AT, SOURCE } from './fixture'
+import {
+  AGE_AT_LOAD,
+  BONUS_TYPES_BY_KIND,
+  ITEM_NAMES_BY_KIND,
+  LISTINGS,
+  SESSION_ANCHOR,
+  SNAPSHOT_AT,
+  SOURCE,
+} from './fixture'
 
 describe('原型 fixture', () => {
   it('约 60 条，来自一份真实全量快照', () => {
@@ -64,9 +72,15 @@ describe('原型 fixture', () => {
     }
   })
 
-  it('bonus 类型池取自 fixture 本身', () => {
-    expect(BONUS_TYPES.length).toBeGreaterThan(5)
-    for (const l of LISTINGS) for (const b of l.bonuses) expect(BONUS_TYPES).toContain(b.type)
+  it('名称与 bonus 类型池按武器/护甲分开，且覆盖各自条目', () => {
+    expect(BONUS_TYPES_BY_KIND.Weapon.length).toBeGreaterThan(5)
+    expect(BONUS_TYPES_BY_KIND.Armor.length).toBeGreaterThan(0)
+    // 护甲词条与武器词条没有交集，分池才有意义
+    expect(BONUS_TYPES_BY_KIND.Armor.filter((t) => BONUS_TYPES_BY_KIND.Weapon.includes(t))).toEqual([])
+    for (const l of LISTINGS) {
+      expect(ITEM_NAMES_BY_KIND[l.kind]).toContain(l.name)
+      for (const b of l.bonuses) expect(BONUS_TYPES_BY_KIND[l.kind]).toContain(b.type)
+    }
   })
 
   it('每条都有卖家；无人出价时没有最高出价人', () => {

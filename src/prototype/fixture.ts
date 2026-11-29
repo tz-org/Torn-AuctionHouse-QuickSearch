@@ -64,12 +64,21 @@ export const LISTINGS: Listing[] = (raw.listings as unknown as Listing[]).map((l
   endTime: SNAPSHOT_AT + (l.endTime - raw.source.snapshotAt),
 }))
 
-export const BONUS_TYPES: string[] = [...new Set(LISTINGS.flatMap((l) => l.bonuses.map((b) => b.type)))].sort(
-  (a, b) => a.localeCompare(b),
-)
+function uniqueSorted(values: string[]): string[] {
+  return [...new Set(values)].sort((a, b) => a.localeCompare(b))
+}
 
-/** 名称筛选的补全候选：本次快照出现过的装备名，去重后按字母序。 */
-export const ITEM_NAMES: string[] = [...new Set(LISTINGS.map((l) => l.name))].sort((a, b) => a.localeCompare(b))
+/** 名称补全候选按页拆分：武器页只给武器名，护甲页只给护甲名，避免选出必然空结果的名称。 */
+export const ITEM_NAMES_BY_KIND: Record<Kind, string[]> = {
+  Weapon: uniqueSorted(LISTINGS.filter((l) => l.kind === 'Weapon').map((l) => l.name)),
+  Armor: uniqueSorted(LISTINGS.filter((l) => l.kind === 'Armor').map((l) => l.name)),
+}
+
+/** bonus 类型池同样按页拆分：护甲只有 Impassable 这一类，不该看到武器的 30 种。 */
+export const BONUS_TYPES_BY_KIND: Record<Kind, string[]> = {
+  Weapon: uniqueSorted(LISTINGS.filter((l) => l.kind === 'Weapon').flatMap((l) => l.bonuses.map((b) => b.type))),
+  Armor: uniqueSorted(LISTINGS.filter((l) => l.kind === 'Armor').flatMap((l) => l.bonuses.map((b) => b.type))),
+}
 
 export const KIND_OPTIONS: Array<{ value: Kind; label: string }> = [
   { value: 'Weapon', label: '武器' },
