@@ -24,8 +24,8 @@ export interface SnapshotState {
   loaded: Ref<number>
   page: Ref<number>
   loading: Ref<boolean>
+  /** 全量拉取；重试与刷新语义相同，都走这一个入口。 */
   load: (key: string) => Promise<void>
-  refresh: (key: string) => Promise<void>
 }
 
 export function useSnapshot(loader: SnapshotLoader = createApiClient()): SnapshotState {
@@ -81,6 +81,5 @@ export function useSnapshot(loader: SnapshotLoader = createApiClient()): Snapsho
     page,
     loading,
     load: fetchSnapshot,
-    refresh: fetchSnapshot,
   }
 }

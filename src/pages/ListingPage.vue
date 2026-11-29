@@ -3,6 +3,7 @@
 import { computed } from 'vue'
 import { API_ERROR_MESSAGES, type ApiError } from '../api/errors'
 import { applyCatalog, type Catalog } from '../domain/catalog'
+import { candidateBonusTypes, candidateNames } from '../domain/candidates'
 import { emptyCriteria, matches } from '../domain/filter'
 import {
   formatPrice,
@@ -25,6 +26,10 @@ const props = defineProps<{
   error: ApiError | null
   catalog: Catalog
   catalogReady: boolean
+  /** 目录是否覆盖了快照里全部武器；false 时槽位筛选会漏条，必须禁用并说明。 */
+  catalogComplete: boolean
+  /** 未收录/补全失败的武器 itemId 数，用于「目录缺 N 个物品」提示。 */
+  catalogMissing: number
   catalogLoading: boolean
   catalogError: ApiError | null
   criteria: FilterCriteria
@@ -63,35 +68,36 @@ const kindListings = computed(() => listingsOfKind(joined.value, props.kind))
 
 /** 已结束条目默认不显示；倒计时走到 0 时它会自动从列表消失。 */
 const live = computed(() => kindListings.value.filter((listing) => !isExpired(listing, props.now)))
-const filtered = computed(() => live.value.filter((listing) => matches(listing, criteria.value)))
 
-/** 「显示已结束」只影响展示：打开后把命中的已结束条目原位插回，偏移不受影响。 */
+/** 命中筛选的全部条目（含已结束）：只跑一次 matches，其余集合都由它派生。 */
 const matchedAll = computed(() => kindListings.value.filter((listing) => matches(listing, criteria.value)))
+
+/** 未结束且命中：从 matchedAll 派生，避免对重叠集合重复跑 matches。 */
+const filtered = computed(() => matchedAll.value.filter((listing) => !isExpired(listing, props.now)))
 const expiredCount = computed(() => matchedAll.value.length - filtered.value.length)
 const visible = computed(() => sortByEndTime(showExpired.value ? matchedAll.value : filtered.value))
 
 /** 跳转偏移只数本类别未结束条目：与筛选条件、「显示已结束」开关都无关。 */
 const jumpTargets = computed(() => jumpTargetsOf(kindListings.value, props.now))
 
-/** 名称候选只取本类别未结束条目里出现过的值，去重后按字母序。 */
-const nameOptions = computed(() =>
-  [...new Set(live.value.map((listing) => listing.name))].sort((a, b) => a.localeCompare(b)),
-)
+/** 名称候选来自本类别在快照中出现过的全部条目（含已结束），到期后仍能取消已选值。 */
+const nameOptions = computed(() => candidateNames(kindListings.value))
 
-/** bonus 类型候选同理：只列本类别真实出现过的类型，避免构造必然筛空的条件。 */
-const bonusTypes = computed(() =>
-  [...new Set(live.value.flatMap((listing) => listing.bonuses.map((bonus) => bonus.type)))].sort((a, b) =>
-    a.localeCompare(b),
-  ),
-)
+/** bonus 类型候选同理：全部条目，含已结束，避免构造必然筛空的条件或无法取消。 */
+const bonusTypes = computed(() => candidateBonusTypes(kindListings.value))
 
-/** 槽位筛选依赖目录；护甲没有槽位概念，不传提示也不渲染控件。 */
+/** 槽位筛选依赖完整目录；护甲没有槽位概念，不传提示也不渲染控件。 */
 const slotHint = computed(() => {
   if (isArmor.value) return null
-  if (props.catalogReady) return null
-  if (props.catalogLoading) return '物品目录加载中，槽位筛选暂不可用'
-  if (props.catalogError) return '物品目录加载失败，槽位筛选暂不可用'
-  return '物品目录尚未就绪，槽位筛选暂不可用'
+  if (!props.catalogReady) {
+    if (props.catalogLoading) return '物品目录加载中，槽位筛选暂不可用'
+    if (props.catalogError) return `物品目录加载失败（${API_ERROR_MESSAGES[props.catalogError.kind]}），槽位筛选暂不可用`
+    return '物品目录尚未就绪，槽位筛选暂不可用'
+  }
+  if (!props.catalogComplete) {
+    return `目录缺 ${props.catalogMissing} 个物品，槽位筛选暂不可用，点「重建目录」重试`
+  }
+  return null
 })
 
 const catalogErrorMessage = computed(() => (props.catalogError ? API_ERROR_MESSAGES[props.catalogError.kind] : null))
@@ -130,7 +136,7 @@ function clearFilters() {
 
     <div v-if="snapshot" class="result-line">
       <span>命中</span>
-      <span class="count num">{{ filtered.length }}</span>
+      <span class="count num">{{ visible.length }}</span>
       <span class="sep">/</span>
       <span class="total num">{{ live.length }}</span>
       <span>条</span>
@@ -158,7 +164,7 @@ function clearFilters() {
         <span class="c-bids">bids</span>
         <span class="c-time">剩余</span>
         <span class="c-jump">跳转</span>
-        <span class="c-trade">卖家 / 最高出价</span>
+        <span class="c-trade">卖家 / 最高出价人</span>
       </div>
 
       <div
@@ -229,7 +235,7 @@ function clearFilters() {
             </a>
           </span>
           <span class="trader">
-            <i class="role">最高出价</i>
+            <i class="role">最高出价人</i>
             <a
               v-if="listing.buyer"
               class="who link-quiet"
@@ -555,7 +561,7 @@ function clearFilters() {
 }
 
 .role {
-  flex: 0 0 46px;
+  flex: 0 0 58px;
   font-style: normal;
   font-size: 10.5px;
   color: var(--text-3);
