@@ -11,11 +11,14 @@ const props = defineProps<{
   modelValue: T[]
   options: ChipOption[]
   ariaLabel?: string
+  /** 禁用整组（例如依赖的数据还没就绪）；调用方负责说明原因。 */
+  disabled?: boolean
 }>()
 
 const emit = defineEmits<{ 'update:modelValue': [value: T[]] }>()
 
 function toggle(value: T) {
+  if (props.disabled) return
   const next = props.modelValue.includes(value)
     ? props.modelValue.filter((item) => item !== value)
     : [...props.modelValue, value]
@@ -24,7 +27,7 @@ function toggle(value: T) {
 </script>
 
 <template>
-  <div class="ui-chips" role="group" :aria-label="ariaLabel">
+  <div class="ui-chips" role="group" :aria-label="ariaLabel" :aria-disabled="disabled || undefined">
     <button
       v-for="option in options"
       :key="option.value"
@@ -32,6 +35,7 @@ function toggle(value: T) {
       class="ui-chip"
       :class="{ 'is-on': modelValue.includes(option.value) }"
       :aria-pressed="modelValue.includes(option.value)"
+      :disabled="disabled"
       @click="toggle(option.value)"
     >
       <i v-if="option.dot" class="dot" :class="option.dot" />

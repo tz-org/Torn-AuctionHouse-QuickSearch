@@ -199,3 +199,127 @@ describe('API 客户端：错误分类', () => {
     expect((error as ApiError).page).toBe(2)
   })
 })
+
+/** 一条目录响应；items 可以是数组（目录类目）或按 id 键控的对象（批量补物品）。 */
+function itemsResponse(items: unknown[] | Record<string, unknown>) {
+  return { items }
+}
+
+function catalogItem(id: number, name: string, category?: string, subType: string | null = 'Clubbing') {
+  return {
+    id,
+    name,
+    type: 'Weapon',
+    sub_type: subType,
+    // 缺 details / 缺 details.category 都是真实可能的响应形态。
+    details: category === undefined ? null : { category },
+  }
+}
+
+const CATALOG_URLS = [
+  'https://api.torn.com/v2/torn/items?cat=Primary',
+  'https://api.torn.com/v2/torn/items?cat=Secondary',
+  'https://api.torn.com/v2/torn/items?cat=Melee',
+  'https://api.torn.com/v2/torn/items?cat=Temporary',
+  'https://api.torn.com/v2/torn/items?cat=Armor',
+]
+
+describe('API 客户端：物品目录', () => {
+  it('拉四类武器目录 + 护甲，带 Authorization: ApiKey 头，key 不出现在 URL', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    const bodies = new Map<string, unknown>([
+      [CATALOG_URLS[0], itemsResponse([catalogItem(1, 'Axe', 'Primary')])],
+      [CATALOG_URLS[1], itemsResponse([catalogItem(2, 'Baretta', 'Secondary', 'Pistol')])],
+      [CATALOG_URLS[2], itemsResponse([catalogItem(3, 'Katana', 'Melee', 'Slashing')])],
+      [CATALOG_URLS[3], itemsResponse([catalogItem(4, 'Flash Grenade', 'Temporary')])],
+      [CATALOG_URLS[4], itemsResponse([{ id: 153, name: 'Riot Body', type: 'Armor', sub_type: null, details: null }])],
+    ])
+    const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: String(url), init })
+      return jsonResponse(bodies.get(String(url)))
+    }) as unknown as typeof fetch
+
+    const entries = await createApiClient(fetchImpl).fetchCatalog('SECRET-KEY')
+
+    expect(calls.map((call) => call.url)).toEqual(CATALOG_URLS)
+    for (const call of calls) {
+      expect(call.url).not.toContain('SECRET-KEY')
+      expect(call.init?.headers).toMatchObject({ Authorization: 'ApiKey SECRET-KEY' })
+    }
+    expect(entries).toEqual([
+      { itemId: 1, name: 'Axe', subType: 'Clubbing', slot: 'Primary' },
+      { itemId: 2, name: 'Baretta', subType: 'Pistol', slot: 'Secondary' },
+      { itemId: 3, name: 'Katana', subType: 'Slashing', slot: 'Melee' },
+      { itemId: 4, name: 'Flash Grenade', subType: 'Clubbing', slot: 'Temporary' },
+      { itemId: 153, name: 'Riot Body', subType: null, slot: null },
+    ])
+  })
+
+  it('缺 details.category 时槽位记 null，但保留名称与 subType', async () => {
+    const byUrl = new Map<string, unknown>([
+      [CATALOG_URLS[0], itemsResponse([catalogItem(7, 'Unknown Blade', undefined)])],
+      [CATALOG_URLS[1], itemsResponse([])],
+      [CATALOG_URLS[2], itemsResponse([])],
+      [CATALOG_URLS[3], itemsResponse([])],
+      [CATALOG_URLS[4], itemsResponse([])],
+    ])
+    const fetchImpl = vi.fn(async (url: string | URL | Request) => jsonResponse(byUrl.get(String(url)))) as unknown as typeof fetch
+
+    const entries = await createApiClient(fetchImpl).fetchCatalog('k')
+
+    expect(entries).toEqual([{ itemId: 7, name: 'Unknown Blade', subType: 'Clubbing', slot: null }])
+  })
+})
+
+describe('API 客户端：按 id 补物品', () => {
+  function batchClient() {
+    const urls: string[] = []
+    const fetchImpl = vi.fn(async (url: string | URL | Request) => {
+      const target = String(url)
+      urls.push(target)
+      const batch = target.replace('https://api.torn.com/v2/torn/', '').replace('/items', '').split(',')
+      return jsonResponse(
+        itemsResponse(
+          Object.fromEntries(batch.map((id) => [id, { id: Number(id), name: `Item ${id}`, sub_type: null, details: { category: 'Melee' } }])),
+        ),
+      )
+    }) as unknown as typeof fetch
+    return { urls, client: createApiClient(fetchImpl) }
+  }
+
+  it('25 个 id 只发一批', async () => {
+    const ids = Array.from({ length: 25 }, (_, index) => index + 1)
+    const { urls, client } = batchClient()
+
+    const entries = await client.fetchItemsByIds('k', ids)
+
+    expect(urls).toEqual(['https://api.torn.com/v2/torn/1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25/items'])
+    expect(entries).toHaveLength(25)
+  })
+
+  it('26 个 id 拆成 25 + 1 两批', async () => {
+    const ids = Array.from({ length: 26 }, (_, index) => index + 1)
+    const { urls, client } = batchClient()
+
+    const entries = await client.fetchItemsByIds('k', ids)
+
+    expect(urls.map((url) => url.split('/torn/')[1].split('/items')[0].split(',').length)).toEqual([25, 1])
+    expect(entries.map((entry) => entry.itemId)).toEqual(ids)
+  })
+
+  it('空数组不发请求', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse(itemsResponse([]))) as unknown as typeof fetch
+    const entries = await createApiClient(fetchImpl).fetchItemsByIds('k', [])
+    expect(fetchImpl).not.toHaveBeenCalled()
+    expect(entries).toEqual([])
+  })
+
+  it('items 是对象时也能解析（真实响应按 id 键控）', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(itemsResponse({ '8': { id: 8, name: 'Axe', sub_type: 'Clubbing', details: { category: 'Primary' } } })),
+    ) as unknown as typeof fetch
+
+    const entries = await createApiClient(fetchImpl).fetchItemsByIds('k', [8])
+    expect(entries).toEqual([{ itemId: 8, name: 'Axe', subType: 'Clubbing', slot: 'Primary' }])
+  })
+})

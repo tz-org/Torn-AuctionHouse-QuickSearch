@@ -243,6 +243,18 @@
   font-weight: 500;
 }
 
+.ui-chip:disabled {
+  background: var(--surface-3);
+  color: var(--text-3);
+  cursor: not-allowed;
+}
+
+.ui-chip.is-on:disabled {
+  border-color: var(--line);
+  background: var(--surface-3);
+  color: var(--text-3);
+}
+
 .ui-chip .dot {
   width: 6px;
   height: 6px;

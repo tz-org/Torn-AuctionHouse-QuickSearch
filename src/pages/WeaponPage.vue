@@ -1,8 +1,10 @@
 <script setup lang="ts">
-// 武器页：真实数据通路。key → 全量快照 → 按结束时间升序展示仍在进行的条目。
+// 武器页：真实数据通路。key → 全量快照 → 物品目录 join → 名称/槽位筛选 → 按结束时间升序展示。
 import { computed, ref, watch } from 'vue'
 import { createApiClient } from '../api/client'
 import { API_ERROR_MESSAGES } from '../api/errors'
+import { applyCatalog } from '../domain/catalog'
+import { matches } from '../domain/filter'
 import {
   formatPrice,
   formatQuality,
@@ -14,10 +16,13 @@ import {
   rarityLabel,
 } from '../domain/format'
 import { isExpired, jumpTargetsOf, sortByEndTime } from '../domain/jump'
-import type { Listing } from '../domain/types'
+import type { FilterCriteria, Listing } from '../domain/types'
 import { useApiKey } from '../state/useApiKey'
+import { useCatalog } from '../state/useCatalog'
 import { useNow } from '../state/useNow'
 import { useSnapshot } from '../state/useSnapshot'
+import { toast } from '../ui/toast'
+import FilterPanel from '../components/FilterPanel.vue'
 import KeyGate from '../components/KeyGate.vue'
 import UiSwitch from '../ui/UiSwitch.vue'
 
@@ -25,6 +30,28 @@ const client = createApiClient()
 const now = useNow()
 const { key, error: keyError, validating, save, clear } = useApiKey({ validator: client })
 const { snapshot, error, notice, loaded, page, loading, load, refresh } = useSnapshot(client)
+const {
+  catalog,
+  ready: catalogReady,
+  loading: catalogLoading,
+  error: catalogError,
+  ensure: ensureCatalog,
+  rebuild: rebuildCatalog,
+} = useCatalog({ source: client })
+
+function emptyCriteria(): FilterCriteria {
+  return {
+    names: [],
+    slots: [],
+    rarities: [],
+    bonusConditions: [],
+    bonusSet: [],
+    qualityMin: null,
+    qualityMax: null,
+  }
+}
+
+const criteria = ref<FilterCriteria>(emptyCriteria())
 
 watch(
   key,
@@ -34,17 +61,50 @@ watch(
   { immediate: true },
 )
 
-/** 已结束条目默认隐藏；打开开关后原位灰显，倒计时走到 0 时按开关决定去留。 */
-const showExpired = ref(false)
-const all = computed(() => snapshot.value?.listings ?? [])
-const expiredCount = computed(() => all.value.filter((listing) => isExpired(listing, now.value)).length)
-const visible = computed(() => {
-  const listings = showExpired.value ? all.value : all.value.filter((listing) => !isExpired(listing, now.value))
-  return sortByEndTime(listings)
+/** 目录就绪后才 join；就绪前槽位全是 null，列表照常展示。 */
+const joined = computed(() => {
+  const listings = snapshot.value?.listings ?? []
+  return catalogReady.value ? applyCatalog(listings, catalog.value) : listings
 })
 
-/** 跳转偏移只数未结束条目，与「显示已结束」开关无关。 */
-const jumpTargets = computed(() => jumpTargetsOf(all.value, now.value))
+/** 已结束条目默认不显示；倒计时走到 0 时它会自动从列表消失。 */
+const live = computed(() => joined.value.filter((listing) => !isExpired(listing, now.value)))
+const filtered = computed(() => live.value.filter((listing) => matches(listing, criteria.value)))
+
+/** 「显示已结束」只影响展示：打开后把命中的已结束条目原位插回，偏移不受影响。 */
+const showExpired = ref(false)
+const matchedAll = computed(() => joined.value.filter((listing) => matches(listing, criteria.value)))
+const expiredCount = computed(() => matchedAll.value.length - filtered.value.length)
+const visible = computed(() => sortByEndTime(showExpired.value ? matchedAll.value : filtered.value))
+
+/** 跳转偏移只数未结束条目：与筛选条件、「显示已结束」开关都无关。 */
+const jumpTargets = computed(() => jumpTargetsOf(joined.value, now.value))
+
+/** 名称候选只取当前快照里出现过的值，去重后按字母序。 */
+const nameOptions = computed(() => [...new Set(live.value.map((listing) => listing.name))].sort((a, b) => a.localeCompare(b)))
+
+/** 槽位筛选依赖目录；未就绪时禁用并说明原因，而不是静默失效。 */
+const slotHint = computed(() => {
+  if (catalogReady.value) return null
+  if (catalogLoading.value) return '物品目录加载中，槽位筛选暂不可用'
+  if (catalogError.value) return '物品目录加载失败，槽位筛选暂不可用'
+  return '物品目录尚未就绪，槽位筛选暂不可用'
+})
+
+// 快照到位时建目录；目录就绪后再补一次，覆盖「加载期间又来了新快照」的情况。
+watch(
+  [key, () => snapshot.value],
+  () => {
+    if (!key.value || !snapshot.value) return
+    void ensureCatalog(key.value, snapshot.value.listings)
+  },
+  { immediate: true },
+)
+
+watch(catalogReady, (ready) => {
+  if (!ready || !key.value || !snapshot.value) return
+  void ensureCatalog(key.value, snapshot.value.listings)
+})
 
 function isSoon(listing: Listing) {
   return listing.endTime > now.value && listing.endTime - now.value < 900
@@ -70,6 +130,16 @@ function retry() {
 function onRefresh() {
   if (!key.value) return
   void refresh(key.value)
+}
+
+function clearFilters() {
+  criteria.value = emptyCriteria()
+}
+
+async function onRebuildCatalog() {
+  if (!key.value) return
+  await rebuildCatalog(key.value)
+  toast(catalogError.value ? API_ERROR_MESSAGES[catalogError.value.kind] : '物品目录已重建')
 }
 </script>
 
@@ -121,8 +191,22 @@ function onRefresh() {
       已加载 <b class="num">{{ loaded }}</b> 条 · 第 <b class="num">{{ Math.max(page, 1) }}</b> 页
     </div>
 
+    <FilterPanel
+      v-if="snapshot"
+      v-model="criteria"
+      :name-options="nameOptions"
+      :slot-hint="slotHint"
+      :rebuilding="catalogLoading"
+      :catalog-error="catalogError ? API_ERROR_MESSAGES[catalogError.kind] : null"
+      @clear="clearFilters"
+      @rebuild="onRebuildCatalog"
+    />
+
     <div v-if="snapshot" class="result-line">
-      <span class="count num">{{ visible.length }}</span>
+      <span>命中</span>
+      <span class="count num">{{ filtered.length }}</span>
+      <span class="sep">/</span>
+      <span class="total num">{{ live.length }}</span>
       <span>条</span>
       <span v-if="expiredCount > 0" class="aside">
         {{ showExpired ? `含 ${expiredCount} 条已结束` : `${expiredCount} 条已结束未显示` }}
@@ -234,6 +318,11 @@ function onRefresh() {
       <template v-if="loading">
         <span>正在拉取全量在售…</span>
         <span class="sub num">已加载 {{ loaded }} 条 · 第 {{ Math.max(page, 1) }} 页</span>
+      </template>
+      <template v-else-if="snapshot && live.length > 0">
+        <span>没有符合条件的结果。</span>
+        <span class="sub">放宽筛选条件，或清空筛选回到全量列表。</span>
+        <button type="button" class="btn btn-quiet" @click="clearFilters">清空筛选</button>
       </template>
       <template v-else-if="error">
         <span>加载失败，请重试。</span>
@@ -381,6 +470,15 @@ function onRefresh() {
   color: var(--text);
   font-size: 14px;
   font-weight: 600;
+}
+
+.result-line .sep {
+  color: var(--text-3);
+}
+
+.result-line .total {
+  color: var(--text-2);
+  font-size: 12.5px;
 }
 
 .aside {
