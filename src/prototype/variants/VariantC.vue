@@ -82,6 +82,11 @@ watch(kind, (next) => {
 function combatText(listing: Listing): string {
   return COMBAT_STATS[listing.kind].map((key) => formatStat(listing.stats[key])).join(' / ')
 }
+
+/** 十五分钟内结束的标红。 */
+function isSoon(listing: Listing) {
+  return listing.endTime > now.value && listing.endTime - now.value < 900 /* 秒 */
+}
 </script>
 
 <template>
@@ -169,7 +174,6 @@ function combatText(listing: Listing): string {
         </div>
 
         <div class="rows-head">
-          <span />
           <span>名称</span>
           <span class="rh-r">{{ COMBAT_STATS[kind].join(' / ') }}</span>
           <span class="rh-r">quality</span>
@@ -186,133 +190,139 @@ function combatText(listing: Listing): string {
             :class="{ 'is-selected': selected?.id === listing.id, 'is-expired': listing.endTime <= now }"
             @click="selectedId = listing.id"
           >
-            <span class="spine" :class="`r-${listing.rarity ?? 'none'}`" />
             <span class="row-name">
+              <i class="row-dot dot" :class="`r-${listing.rarity ?? 'none'}`" />
               {{ listing.name }}
               <i v-if="listing.subType" class="sub num">{{ listing.subType }}</i>
             </span>
             <span class="row-s num">{{ combatText(listing) }}</span>
             <span class="row-q num">{{ formatQuality(listing.quality) }}</span>
             <span class="row-p num">{{ formatPrice(listing.price) }}</span>
-            <span class="row-t num">{{ formatTimeLeft(listing.endTime, now) }}</span>
+            <span class="row-t">
+              <span class="time-badge num" :class="{ 'is-soon': isSoon(listing) }">
+                {{ formatTimeLeft(listing.endTime, now) }}
+              </span>
+            </span>
           </button>
         </div>
       </div>
 
       <div class="detail-pane">
-        <template v-if="selected">
-          <header class="docket" :class="{ 'is-expired': selected.endTime <= now }">
-            <div class="tags">
-              <span class="rarity" :class="`r-${selected.rarity ?? 'none'}`">
-                <i class="dot" />
-                {{ rarityLabel(selected.rarity) }}
-              </span>
-              <span class="chip">{{ kindLabel(selected.kind) }}</span>
-              <span v-if="selected.slot" class="chip num">{{ selected.slot }}</span>
-              <span v-if="selected.endTime <= now" class="chip chip-ended">已结束</span>
-            </div>
-
-            <div class="docket-main">
-              <div class="title-block">
-                <h2>{{ selected.name }}</h2>
-                <p class="ids num">#{{ selected.id }} · uid {{ selected.uid }}</p>
+        <div class="detail-card">
+          <template v-if="selected">
+            <header class="docket" :class="{ 'is-expired': selected.endTime <= now }">
+              <div class="tags">
+                <span class="rarity-pill" :class="`r-${selected.rarity ?? 'none'}`">
+                  <i class="dot" />
+                  {{ rarityLabel(selected.rarity) }}
+                </span>
+                <span class="chip">{{ kindLabel(selected.kind) }}</span>
+                <span v-if="selected.slot" class="chip num">{{ selected.slot }}</span>
+                <span v-if="selected.endTime <= now" class="chip chip-ended">已结束</span>
               </div>
-              <div class="hammer">
-                <span class="k num">price</span>
-                <span class="v num">{{ formatPrice(selected.price) }}</span>
-                <span class="bids num">{{ selected.bids }} bids</span>
+
+              <div class="docket-main">
+                <div class="title-block">
+                  <h2>{{ selected.name }}</h2>
+                  <p class="ids num">#{{ selected.id }} · uid {{ selected.uid }}</p>
+                </div>
+                <div class="hammer">
+                  <span class="k num">price</span>
+                  <span class="v num">{{ formatPrice(selected.price) }}</span>
+                  <span class="bids num">{{ selected.bids }} bids</span>
+                </div>
               </div>
-            </div>
-          </header>
+            </header>
 
-          <div class="figs">
-            <div v-for="stat in COMBAT_STATS[selected.kind]" :key="stat">
-              <span class="k num">{{ stat }}</span>
-              <span class="v num">{{ formatStat(selected.stats[stat]) }}</span>
-            </div>
-            <div>
-              <span class="k num">quality</span>
-              <span class="v num">{{ formatQuality(selected.quality) }}</span>
-            </div>
-          </div>
-
-          <section class="block">
-            <h3>bonuses</h3>
-            <div v-for="bonus in selected.bonuses" :key="bonus.type" class="bonus-detail">
-              <div class="bonus-head">
-                <span class="b-type">{{ bonus.type }}</span>
-                <span class="b-value num">{{ bonus.value }}</span>
-              </div>
-              <p v-if="bonus.description">{{ bonus.description }}</p>
-            </div>
-            <p v-if="!selected.bonuses.length" class="none">该装备没有 bonus。</p>
-          </section>
-
-          <section class="block">
-            <h3>交易信息</h3>
-            <dl class="meta-grid">
-              <div>
-                <dt>卖家</dt>
-                <dd>
-                  <a
-                    class="who link-quiet"
-                    :href="profileUrl(selected.seller.id)"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    :title="`打开 ${selected.seller.name} 的个人主页`"
-                  >
-                    {{ selected.seller.name }}
-                  </a>
-                  <span class="muted num">#{{ selected.seller.id }}</span>
-                </dd>
+            <div class="figs">
+              <div v-for="stat in COMBAT_STATS[selected.kind]" :key="stat">
+                <span class="k num">{{ stat }}</span>
+                <span class="v num">{{ formatStat(selected.stats[stat]) }}</span>
               </div>
               <div>
-                <dt>最高出价</dt>
-                <dd>
-                  <template v-if="selected.buyer">
+                <span class="k num">quality</span>
+                <span class="v num">{{ formatQuality(selected.quality) }}</span>
+              </div>
+            </div>
+
+            <section class="block">
+              <h3>bonuses</h3>
+              <div v-for="bonus in selected.bonuses" :key="bonus.type" class="bonus-detail">
+                <div class="bonus-head">
+                  <span class="b-type">{{ bonus.type }}</span>
+                  <span class="b-value num">{{ bonus.value }}</span>
+                </div>
+                <p v-if="bonus.description">{{ bonus.description }}</p>
+              </div>
+              <p v-if="!selected.bonuses.length" class="none">该装备没有 bonus。</p>
+            </section>
+
+            <section class="block">
+              <h3>交易信息</h3>
+              <dl class="meta-grid">
+                <div>
+                  <dt>卖家</dt>
+                  <dd>
                     <a
                       class="who link-quiet"
-                      :href="profileUrl(selected.buyer.id)"
+                      :href="profileUrl(selected.seller.id)"
                       target="_blank"
                       rel="noopener noreferrer"
-                      :title="`打开 ${selected.buyer.name} 的个人主页`"
+                      :title="`打开 ${selected.seller.name} 的个人主页`"
                     >
-                      {{ selected.buyer.name }}
+                      {{ selected.seller.name }}
                     </a>
-                    <span class="muted num">#{{ selected.buyer.id }}</span>
-                  </template>
-                  <span v-else class="muted">暂无出价</span>
-                </dd>
-              </div>
-              <div>
-                <dt>结束</dt>
-                <dd class="num">{{ formatClock(selected.endTime) }}</dd>
-              </div>
-              <div>
-                <dt>剩余</dt>
-                <dd class="num">{{ formatTimeLeft(selected.endTime, now) }}</dd>
-              </div>
-              <div class="meta-wide">
-                <dt>跳转偏移</dt>
-                <dd class="num">
-                  <template v-if="selectedPage !== null">第 {{ selectedPage }} 页，start={{ selectedOffset }}</template>
-                  <template v-else>已结束，不参与偏移</template>
-                </dd>
-              </div>
-            </dl>
-          </section>
+                    <span class="muted num">#{{ selected.seller.id }}</span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>最高出价</dt>
+                  <dd>
+                    <template v-if="selected.buyer">
+                      <a
+                        class="who link-quiet"
+                        :href="profileUrl(selected.buyer.id)"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        :title="`打开 ${selected.buyer.name} 的个人主页`"
+                      >
+                        {{ selected.buyer.name }}
+                      </a>
+                      <span class="muted num">#{{ selected.buyer.id }}</span>
+                    </template>
+                    <span v-else class="muted">暂无出价</span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>结束</dt>
+                  <dd class="num">{{ formatClock(selected.endTime) }}</dd>
+                </div>
+                <div>
+                  <dt>剩余</dt>
+                  <dd class="num">{{ formatTimeLeft(selected.endTime, now) }}</dd>
+                </div>
+                <div class="meta-wide">
+                  <dt>跳转偏移</dt>
+                  <dd class="num">
+                    <template v-if="selectedPage !== null">第 {{ selectedPage }} 页，start={{ selectedOffset }}</template>
+                    <template v-else>已结束，不参与偏移</template>
+                  </dd>
+                </div>
+              </dl>
+            </section>
 
-          <button
-            type="button"
-            class="btn btn-primary jump-primary"
-            :disabled="selectedPage === null"
-            @click="selectedPage && notImplemented(`跳转到第 ${selectedPage} 页`)"
-          >
-            <template v-if="selectedPage !== null">跳到游戏内第 {{ selectedPage }} 页</template>
-            <template v-else>已结束，无法跳转</template>
-          </button>
-        </template>
-        <div v-else class="empty">在左侧列表选择一条拍卖</div>
+            <button
+              type="button"
+              class="btn btn-primary jump-primary"
+              :disabled="selectedPage === null"
+              @click="selectedPage && notImplemented(`跳转到第 ${selectedPage} 页`)"
+            >
+              <template v-if="selectedPage !== null">跳到游戏内第 {{ selectedPage }} 页</template>
+              <template v-else>已结束，无法跳转</template>
+            </button>
+          </template>
+          <div v-else class="empty">在左侧列表选择一条拍卖</div>
+        </div>
       </div>
     </div>
   </section>
@@ -323,8 +333,9 @@ function combatText(listing: Listing): string {
   height: 100%;
   display: flex;
   flex-direction: column;
+  gap: 12px;
   overflow: hidden;
-  padding-bottom: 52px;
+  padding: 6px 18px 56px;
 }
 
 /* ---------- 顶栏 ---------- */
@@ -332,80 +343,85 @@ function combatText(listing: Listing): string {
 .bar {
   flex: 0 0 auto;
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: 18px;
-  height: 44px;
-  padding: 0 14px;
-  border-bottom: 1px solid var(--rule-soft);
+  height: 40px;
 }
 
 .kinds {
   display: flex;
-  gap: 18px;
+  gap: 4px;
 }
 
 .kind {
-  display: flex;
+  display: inline-flex;
   align-items: baseline;
   gap: 6px;
-  border-bottom: 1px solid transparent;
-  color: var(--bone-3);
-  font-size: 12.5px;
-  transition: color 120ms ease, border-color 120ms ease;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 7px;
+  color: var(--text-2);
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
 .kind:hover {
-  color: var(--bone);
+  background: #ebebee;
+  color: var(--text);
 }
 
 .kind.is-active {
-  border-bottom-color: var(--patina);
-  color: var(--bone);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+  color: var(--accent-strong);
+  font-weight: 600;
 }
 
 .kind-count {
-  font-size: 9.5px;
-  color: var(--bone-3);
+  font-size: 11px;
+  color: var(--text-3);
 }
 
 .kind.is-active .kind-count {
-  color: var(--patina);
+  color: var(--accent);
 }
 
 .snapshot {
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 10.5px;
-  color: var(--bone-3);
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--text-3);
   white-space: nowrap;
 }
 
 .snapshot b {
-  color: var(--bone-2);
-  font-weight: 400;
+  color: var(--text-2);
+  font-weight: 500;
 }
 
 /* ---------- 漏斗：每层比上一层窄，层底线就是收缩的轮廓 ---------- */
 
 .funnel {
   flex: 0 0 auto;
-  padding: 10px 22px 12px;
-  border-bottom: 1px solid var(--rule);
-  background: var(--ink-2);
+  padding: 6px 18px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
 }
 
 .band {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   margin: 0;
-  padding: 6px 0;
+  padding: 7px 0;
 }
 
 .band + .band {
-  border-top: 1px solid var(--rule);
+  border-top: 1px solid var(--line-soft);
 }
 
 .band-1 {
@@ -413,20 +429,20 @@ function combatText(listing: Listing): string {
 }
 
 .band-2 {
-  max-width: 880px;
+  max-width: 1000px;
 }
 
 .band-2--armor {
-  max-width: 540px;
+  max-width: 560px;
 }
 
 .band-3 {
-  max-width: 700px;
+  max-width: 860px;
   flex-wrap: wrap;
 }
 
 .band-4 {
-  max-width: 560px;
+  max-width: 700px;
 }
 
 .step-no {
@@ -434,17 +450,19 @@ function combatText(listing: Listing): string {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 17px;
-  height: 17px;
-  border: 1px solid var(--rule);
-  color: var(--bone-3);
-  font-size: 9px;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 10.5px;
+  font-weight: 600;
 }
 
 .step-label {
   flex: 0 0 84px;
-  color: var(--bone-2);
-  font-size: 10.5px;
+  color: var(--text-2);
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -454,42 +472,42 @@ function combatText(listing: Listing): string {
 
 .tick {
   width: 1px;
-  height: 14px;
+  height: 16px;
   margin: 0 2px;
-  background: var(--rule);
+  background: var(--line);
 }
 
 .bonus-row {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
 }
 
 .b-type {
-  width: 116px;
+  width: 120px;
 }
 
 .b-num {
-  width: 56px;
+  width: 60px;
 }
 
 .dash {
-  color: var(--bone-3);
+  color: var(--text-3);
   font-size: 11px;
 }
 
 .b-set {
-  width: 208px;
+  width: 216px;
 }
 
 .q-num {
-  width: 55px;
+  width: 58px;
 }
 
 .quick {
-  padding: 0 7px;
+  padding: 0 8px;
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: 11px;
 }
 
 .funnel-result {
@@ -497,24 +515,25 @@ function combatText(listing: Listing): string {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  color: var(--bone-3);
-  font-size: 10.5px;
+  color: var(--text-3);
+  font-size: 11.5px;
 }
 
 .funnel-result b {
-  color: var(--bone);
-  font-size: 12.5px;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
 }
 
 .clear {
-  color: var(--bone-3);
-  font-size: 9.5px;
+  color: var(--text-3);
+  font-size: 11.5px;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .clear:hover {
-  color: var(--bone);
+  color: var(--accent);
 }
 
 /* ---------- 主从分栏 ---------- */
@@ -523,14 +542,18 @@ function combatText(listing: Listing): string {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(360px, 40%) minmax(0, 1fr);
+  grid-template-columns: minmax(420px, 44%) minmax(0, 1fr);
+  gap: 12px;
 }
 
 .list-pane {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-right: 1px solid var(--rule);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
 }
 
 .list-head {
@@ -538,16 +561,17 @@ function combatText(listing: Listing): string {
   display: flex;
   align-items: center;
   gap: 14px;
-  height: 31px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--rule-soft);
-  color: var(--bone-3);
-  font-size: 10.5px;
+  height: 40px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--text-3);
+  font-size: 12px;
 }
 
 .list-head b {
-  color: var(--bone);
-  font-size: 12px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .list-head .ui-switch {
@@ -557,22 +581,21 @@ function combatText(listing: Listing): string {
 .rows-head {
   flex: 0 0 auto;
   display: grid;
-  grid-template-columns: 2px minmax(0, 1fr) 118px 64px 96px 82px;
+  grid-template-columns: minmax(0, 1fr) 122px 68px 102px 108px;
   align-items: center;
-  height: 23px;
-  border-bottom: 1px solid var(--rule-soft);
-  color: var(--bone-3);
-  font-family: var(--mono);
-  font-size: 9px;
-  letter-spacing: 0.03em;
+  height: 30px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text-3);
+  font-size: 11.5px;
 }
 
 .list-pane.is-armor .rows-head {
-  grid-template-columns: 2px minmax(0, 1fr) 74px 64px 96px 82px;
+  grid-template-columns: minmax(0, 1fr) 76px 68px 102px 108px;
 }
 
 .rows-head > span {
-  padding: 0 8px;
+  padding: 0 10px;
 }
 
 .rows-head .rh-r {
@@ -586,30 +609,41 @@ function combatText(listing: Listing): string {
 }
 
 .row {
+  position: relative;
   display: grid;
-  grid-template-columns: 2px minmax(0, 1fr) 118px 64px 96px 82px;
+  grid-template-columns: minmax(0, 1fr) 122px 68px 102px 108px;
   align-items: center;
   width: 100%;
-  height: 40px;
-  border-bottom: 1px solid var(--rule-soft);
+  height: 42px;
+  border-bottom: 1px solid var(--line-soft);
   text-align: left;
   transition: background-color 100ms ease;
 }
 
 .list-pane.is-armor .row {
-  grid-template-columns: 2px minmax(0, 1fr) 74px 64px 96px 82px;
+  grid-template-columns: minmax(0, 1fr) 76px 68px 102px 108px;
 }
 
 .row:hover {
-  background: var(--ink-2);
+  background: var(--surface-2);
 }
 
 .row.is-selected {
-  background: var(--ink-3);
+  background: var(--accent-soft);
+}
+
+.row.is-selected::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background: var(--accent);
 }
 
 .row.is-selected .row-name {
-  color: var(--patina);
+  color: var(--accent-strong);
 }
 
 .row.is-expired .row-name,
@@ -621,54 +655,84 @@ function combatText(listing: Listing): string {
 
 .row.is-expired .row-name {
   text-decoration: line-through;
-  text-decoration-color: var(--rule-strong);
-}
-
-.row.is-expired .spine {
-  opacity: 0.24;
-}
-
-.spine {
-  align-self: stretch;
-  background: var(--rarity);
-  opacity: 0.9;
+  text-decoration-color: var(--line-strong);
 }
 
 .row-name {
-  padding: 0 10px;
+  padding: 0 12px;
   overflow: hidden;
-  color: var(--bone);
-  font-family: var(--serif);
-  font-size: 14px;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.row-dot {
+  margin-right: 7px;
+}
+
 .sub {
   margin-left: 6px;
-  color: var(--bone-3);
-  font-size: 9.5px;
+  color: var(--text-3);
+  font-size: 10.5px;
   font-style: normal;
 }
 
 .row-s,
 .row-q,
-.row-p,
-.row-t {
-  padding: 0 8px;
-  color: var(--bone-2);
-  font-size: 10.5px;
+.row-p {
+  padding: 0 10px;
+  color: var(--text-2);
+  font-size: 11.5px;
   text-align: right;
   white-space: nowrap;
 }
 
 .row-s {
-  color: var(--bone-3);
-  font-size: 10px;
+  color: var(--text-3);
+  font-size: 11px;
 }
 
 .row-q {
-  color: var(--bone);
+  color: var(--text);
+}
+
+.row-p {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.row-t {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 10px;
+}
+
+.time-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 58px;
+  height: 23px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--text-2);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.time-badge.is-soon {
+  border-color: #f6d5d5;
+  background: #fdf5f5;
+  color: var(--bad);
+}
+
+.row.is-expired .time-badge {
+  border-color: var(--line-soft);
+  background: var(--surface-2);
+  color: var(--text-3);
 }
 
 /* ---------- 详情单 ---------- */
@@ -676,14 +740,22 @@ function combatText(listing: Listing): string {
 .detail-pane {
   min-width: 0;
   overflow: auto;
-  padding: 20px 26px 30px;
+}
+
+.detail-card {
+  min-height: 100%;
+  padding: 22px 26px 28px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
 }
 
 /* 详情按文档栏宽排版，别让右对齐的数值飘到屏幕另一头 */
 .docket,
 .figs,
-.block {
-  max-width: 800px;
+.block,
+.jump-primary {
+  max-width: 760px;
 }
 
 .docket .tags {
@@ -692,29 +764,20 @@ function combatText(listing: Listing): string {
   gap: 8px;
 }
 
-.rarity {
+.chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  color: var(--rarity);
-  font-family: var(--mono);
-  font-size: 9.5px;
-}
-
-.rarity.r-none {
-  color: var(--bone-3);
-}
-
-.chip {
-  padding: 1px 6px;
-  border: 1px solid var(--rule);
-  color: var(--bone-3);
-  font-size: 9.5px;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-size: 11px;
 }
 
 .chip.chip-ended {
-  border-color: var(--rule-strong);
-  color: var(--bone-2);
+  background: #fdeeee;
+  color: var(--bad);
 }
 
 .docket-main {
@@ -722,7 +785,7 @@ function combatText(listing: Listing): string {
   align-items: flex-start;
   justify-content: space-between;
   gap: 24px;
-  margin-top: 8px;
+  margin-top: 12px;
 }
 
 .title-block {
@@ -731,18 +794,17 @@ function combatText(listing: Listing): string {
 
 .title-block h2 {
   margin: 0;
-  color: var(--bone);
-  font-family: var(--serif);
+  color: var(--text);
   font-size: 30px;
-  font-weight: 400;
-  letter-spacing: 0.002em;
-  line-height: 1.12;
+  font-weight: 600;
+  letter-spacing: -0.022em;
+  line-height: 1.14;
 }
 
 .ids {
   margin: 6px 0 0;
-  color: var(--bone-3);
-  font-size: 9.5px;
+  color: var(--text-3);
+  font-size: 11px;
 }
 
 /* 价格是详情单上唯一的大号数字 */
@@ -753,24 +815,26 @@ function combatText(listing: Listing): string {
   align-items: flex-end;
   gap: 0;
   padding-left: 20px;
-  border-left: 1px solid var(--rule-soft);
+  border-left: 1px solid var(--line-soft);
 }
 
 .hammer .k {
-  color: var(--bone-3);
-  font-size: 9px;
+  color: var(--text-3);
+  font-size: 10.5px;
 }
 
 .hammer .v {
-  color: var(--bone);
-  font-size: 24px;
+  color: var(--text);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   line-height: 1.15;
   white-space: nowrap;
 }
 
 .hammer .bids {
-  color: var(--bone-3);
-  font-size: 9px;
+  color: var(--text-3);
+  font-size: 10.5px;
 }
 
 .docket.is-expired .title-block,
@@ -780,71 +844,69 @@ function combatText(listing: Listing): string {
 
 .docket.is-expired .title-block h2 {
   text-decoration: line-through;
-  text-decoration-color: var(--rule-strong);
+  text-decoration-color: var(--line-strong);
 }
 
 .figs {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  margin: 18px 0 2px;
-  border-top: 1px solid var(--rule);
-  border-bottom: 1px solid var(--rule);
+  margin: 20px 0 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
 }
 
 .figs > div {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  padding: 10px 0;
-  border-left: 1px solid var(--rule-soft);
+  padding: 11px 14px;
+  border-left: 1px solid var(--line-soft);
 }
 
 .figs > div:first-child {
   border-left: 0;
 }
 
-.figs > div:not(:first-child) {
-  padding-left: 16px;
-}
-
 .figs .k {
-  color: var(--bone-3);
-  font-size: 9px;
+  color: var(--text-3);
+  font-size: 10.5px;
 }
 
 .figs .v {
-  color: var(--bone);
-  font-size: 17px;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 500;
   white-space: nowrap;
 }
 
 .block {
-  margin-top: 22px;
+  margin-top: 24px;
 }
 
 .block h3 {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 0 0 8px;
-  color: var(--bone-3);
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 400;
-  letter-spacing: 0.04em;
+  margin: 0 0 4px;
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .block h3::after {
   content: '';
   flex: 1 1 auto;
   height: 1px;
-  background: var(--rule-soft);
+  background: var(--line-soft);
 }
 
 .bonus-detail {
-  padding: 9px 0;
-  border-top: 1px solid var(--rule-soft);
+  padding: 11px 0;
+  border-top: 1px solid var(--line-soft);
 }
 
 .bonus-head {
@@ -855,64 +917,59 @@ function combatText(listing: Listing): string {
 }
 
 .b-type {
-  color: var(--bone);
-  font-family: var(--mono);
-  font-size: 12px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .b-value {
-  color: var(--bone);
-  font-size: 17px;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
 }
 
 .bonus-detail p {
   max-width: 64ch;
-  margin: 3px 0 0;
-  color: var(--bone-3);
-  font-size: 11px;
+  margin: 4px 0 0;
+  color: var(--text-3);
+  font-size: 12px;
   line-height: 1.65;
 }
 
 .none {
-  color: var(--bone-3);
-  font-size: 11.5px;
+  color: var(--text-3);
+  font-size: 12.5px;
 }
 
 .meta-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 20px;
   margin: 0;
 }
 
 .meta-grid > div {
-  padding: 8px 0;
-  border-top: 1px solid var(--rule-soft);
-}
-
-.meta-grid > div:nth-child(even) {
-  padding-left: 16px;
-  border-left: 1px solid var(--rule-soft);
+  padding: 10px 0;
+  border-top: 1px solid var(--line-soft);
 }
 
 .meta-grid > div.meta-wide {
   grid-column: 1 / -1;
-  padding-left: 0;
-  border-left: 0;
 }
 
 .meta-grid dt {
-  color: var(--bone-3);
-  font-size: 9.5px;
+  color: var(--text-3);
+  font-size: 10.5px;
 }
 
 .meta-grid dd {
   margin: 3px 0 0;
-  color: var(--bone-2);
-  font-size: 12px;
+  color: var(--text-2);
+  font-size: 12.5px;
 }
 
 .muted {
-  color: var(--bone-3);
+  color: var(--text-3);
 }
 
 .meta-grid dd .muted {
@@ -920,10 +977,10 @@ function combatText(listing: Listing): string {
 }
 
 .jump-primary {
-  min-width: 220px;
-  height: 32px;
-  margin-top: 24px;
-  font-size: 12px;
+  min-width: 240px;
+  height: 36px;
+  margin-top: 26px;
+  font-size: 13px;
 }
 
 .empty {
@@ -931,23 +988,18 @@ function combatText(listing: Listing): string {
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: var(--bone-3);
-  font-size: 11.5px;
+  color: var(--text-3);
+  font-size: 12.5px;
 }
 
 @media (max-width: 900px) {
   .split {
     grid-template-columns: 1fr;
-    grid-template-rows: minmax(180px, 38%) minmax(0, 1fr);
+    grid-template-rows: minmax(200px, 40%) minmax(0, 1fr);
   }
 
-  .list-pane {
-    border-right: 0;
-    border-bottom: 1px solid var(--rule);
-  }
-
-  .detail-pane {
-    padding: 16px 18px 26px;
+  .detail-card {
+    padding: 18px 18px 24px;
   }
 
   .title-block h2 {

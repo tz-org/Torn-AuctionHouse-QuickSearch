@@ -92,29 +92,31 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   overflow: hidden;
 }
 
+/* 借 weav3r 那条蓝色公告带的形态：淡蓝底、蓝字，不抢内容 */
 .proto-strip {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 12px;
-  height: 28px;
-  padding: 0 14px;
-  border-bottom: 1px solid var(--rule-soft);
-  background: var(--ink-2);
-  color: var(--bone-3);
-  font-size: 10.5px;
+  height: 34px;
+  padding: 0 18px;
+  border-bottom: 1px solid #dbe7fd;
+  background: #eff4fe;
+  color: #3f5f9e;
+  font-size: 11.5px;
   white-space: nowrap;
 }
 
 .proto-tag {
-  padding: 0 6px;
-  border: 1px solid var(--patina-line);
-  background: var(--patina-dim);
-  color: var(--patina);
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
   font-family: var(--mono);
-  font-size: 9px;
-  letter-spacing: 0.08em;
-  line-height: 16px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 18px;
 }
 
 .proto-note {
@@ -128,8 +130,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 .sep {
   width: 1px;
-  height: 9px;
-  background: var(--rule);
+  height: 10px;
+  background: #c9d9f8;
 }
 
 .proto-current {
@@ -137,14 +139,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   display: inline-flex;
   align-items: baseline;
   gap: 7px;
-  color: var(--bone-2);
-  font-size: 10.5px;
+  color: var(--accent-strong);
+  font-size: 11.5px;
+  font-weight: 500;
 }
 
 .proto-current b {
-  color: var(--patina);
-  font-size: 9.5px;
-  font-weight: 500;
+  font-size: 10px;
+  font-weight: 600;
 }
 
 .stage {
@@ -156,15 +158,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 .switcher {
   position: fixed;
   left: 50%;
-  bottom: 14px;
+  bottom: 16px;
   z-index: 40;
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--rule-strong);
-  background: rgba(9, 13, 12, 0.94);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  gap: 3px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 10px 30px rgba(24, 24, 27, 0.12), 0 1px 3px rgba(24, 24, 27, 0.06);
   backdrop-filter: blur(10px);
 }
 
@@ -172,38 +175,38 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   display: flex;
   align-items: center;
   gap: 7px;
-  height: 30px;
-  padding: 0 11px;
-  color: var(--bone-3);
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 8px;
+  color: var(--text-2);
   transition: background-color 120ms ease, color 120ms ease;
 }
 
 .switch-item:hover {
-  background: var(--ink-2);
-  color: var(--bone);
+  background: var(--surface-3);
+  color: var(--text);
 }
 
 .switch-item.is-active {
-  background: var(--patina-dim);
-  box-shadow: inset 0 0 0 1px var(--patina-line);
-  color: var(--patina);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
 }
 
 .switch-letter {
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 600;
 }
 
 .switch-name {
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 
 .switch-hint {
   margin-left: 2px;
-  padding: 0 8px 0 7px;
-  border-left: 1px solid var(--rule);
-  color: var(--bone-3);
-  font-size: 9px;
+  padding: 0 9px 0 8px;
+  border-left: 1px solid var(--line);
+  color: var(--text-3);
+  font-size: 10px;
 }
 
 @media (max-width: 720px) {

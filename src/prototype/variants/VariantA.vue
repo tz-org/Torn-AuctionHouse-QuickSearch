@@ -61,6 +61,11 @@ watch(kind, (next) => {
   if (next === 'Armor') slotChoice.value = []
 })
 
+/** 十五分钟内结束的标红，别让整屏徽章都在叫。 */
+function isSoon(listing: Listing) {
+  return listing.endTime > now.value && listing.endTime - now.value < 900 /* 秒 */
+}
+
 function jump(listing: Listing) {
   const page = pageById.value.get(listing.id)
   if (!page) return
@@ -148,7 +153,6 @@ function jump(listing: Listing) {
 
     <div class="table-wrap" :class="{ 'is-armor': kind === 'Armor' }">
       <div class="thead" role="row">
-        <span />
         <span class="c-id">条目</span>
         <span class="c-item">名称</span>
         <span v-if="kind === 'Weapon'" class="c-slot">槽位</span>
@@ -160,7 +164,7 @@ function jump(listing: Listing) {
         <span class="c-bids">bids</span>
         <span class="c-time">剩余</span>
         <span class="c-trade">卖家 / 最高出价</span>
-        <span class="c-jump">跳转</span>
+        <span class="c-jump" />
       </div>
 
       <div
@@ -169,7 +173,6 @@ function jump(listing: Listing) {
         class="trow"
         :class="{ 'is-expired': listing.endTime <= now }"
       >
-        <span class="spine" :class="`r-${listing.rarity ?? 'none'}`" />
         <span class="c-id num">#{{ listing.id }}</span>
         <span class="c-item">
           <span class="name">{{ listing.name }}</span>
@@ -180,7 +183,7 @@ function jump(listing: Listing) {
           {{ formatStat(listing.stats[stat]) }}
         </span>
         <span class="c-rarity">
-          <span class="rarity" :class="`r-${listing.rarity ?? 'none'}`">
+          <span class="rarity-pill" :class="`r-${listing.rarity ?? 'none'}`">
             <i class="dot" />
             {{ rarityLabel(listing.rarity) }}
           </span>
@@ -197,7 +200,11 @@ function jump(listing: Listing) {
         <span class="c-quality num">{{ formatQuality(listing.quality) }}</span>
         <span class="c-price num">{{ formatPrice(listing.price) }}</span>
         <span class="c-bids num">{{ listing.bids }}</span>
-        <span class="c-time num">{{ formatTimeLeft(listing.endTime, now) }}</span>
+        <span class="c-time">
+          <span class="time-badge num" :class="{ 'is-soon': isSoon(listing) }">
+            {{ formatTimeLeft(listing.endTime, now) }}
+          </span>
+        </span>
         <span class="c-trade">
           <span class="trader">
             <i class="role">卖家</i>
@@ -248,8 +255,9 @@ function jump(listing: Listing) {
   height: 100%;
   display: flex;
   flex-direction: column;
+  gap: 12px;
   overflow: hidden;
-  padding-bottom: 52px;
+  padding: 6px 18px 56px;
 }
 
 /* ---------- 顶部：分类页签 + 快照信息 ---------- */
@@ -257,63 +265,67 @@ function jump(listing: Listing) {
 .bar {
   flex: 0 0 auto;
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: 18px;
-  height: 44px;
-  padding: 0 14px;
-  border-bottom: 1px solid var(--rule-soft);
+  height: 40px;
 }
 
 .kinds {
   display: flex;
-  gap: 18px;
+  gap: 4px;
 }
 
 .kind {
-  display: flex;
+  display: inline-flex;
   align-items: baseline;
   gap: 6px;
-  border-bottom: 1px solid transparent;
-  color: var(--bone-3);
-  font-size: 12.5px;
-  transition: color 120ms ease, border-color 120ms ease;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 7px;
+  color: var(--text-2);
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
 .kind:hover {
-  color: var(--bone);
+  background: #ebebee;
+  color: var(--text);
 }
 
 .kind.is-active {
-  border-bottom-color: var(--patina);
-  color: var(--bone);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+  color: var(--accent-strong);
+  font-weight: 600;
 }
 
 .kind-count {
-  font-size: 9.5px;
-  color: var(--bone-3);
+  font-size: 11px;
+  color: var(--text-3);
 }
 
 .kind.is-active .kind-count {
-  color: var(--patina);
+  color: var(--accent);
 }
 
 .snapshot {
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 10.5px;
-  color: var(--bone-3);
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--text-3);
   white-space: nowrap;
 }
 
 .snapshot b {
-  color: var(--bone-2);
-  font-weight: 400;
+  color: var(--text-2);
+  font-weight: 500;
 }
 
 .age {
-  color: var(--bone-3);
+  color: var(--text-3);
 }
 
 /* ---------- 筛选命令带 ---------- */
@@ -323,14 +335,15 @@ function jump(listing: Listing) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 8px;
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--rule);
-  background: var(--ink-2);
+  gap: 8px 10px;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
 }
 
 .f-name {
-  width: 128px;
+  width: 140px;
 }
 
 .filters .chips {
@@ -339,67 +352,67 @@ function jump(listing: Listing) {
 
 .tick {
   width: 1px;
-  height: 14px;
+  height: 16px;
   margin: 0 2px;
-  background: var(--rule);
+  background: var(--line);
 }
 
 .bonus-row {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
 }
 
 .b-type {
-  width: 118px;
+  width: 124px;
 }
 
 .b-num {
-  width: 56px;
+  width: 60px;
 }
 
 .dash {
-  color: var(--bone-3);
+  color: var(--text-3);
   font-size: 11px;
 }
 
 .b-set {
-  width: 156px;
+  width: 168px;
 }
 
 .quality {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
 }
 
 .q-label {
   margin-right: 2px;
-  font-size: 10px;
-  color: var(--bone-3);
+  font-size: 11px;
+  color: var(--text-3);
 }
 
 .q-num {
-  width: 54px;
+  width: 58px;
 }
 
 .quick {
   margin-left: 2px;
-  padding: 0 7px;
+  padding: 0 8px;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .clear {
   margin-left: auto;
-  color: var(--bone-3);
-  font-size: 10.5px;
+  color: var(--text-3);
+  font-size: 12px;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .clear:hover {
-  color: var(--bone);
+  color: var(--accent);
 }
 
 /* ---------- 结果行 ---------- */
@@ -409,44 +422,47 @@ function jump(listing: Listing) {
   display: flex;
   align-items: center;
   gap: 7px;
-  height: 27px;
-  padding: 0 14px;
-  border-bottom: 1px solid var(--rule-soft);
-  color: var(--bone-3);
-  font-size: 10.5px;
-}
-
-.result-line .count {
-  color: var(--bone);
+  height: 22px;
+  padding: 0 4px;
+  color: var(--text-3);
   font-size: 12px;
 }
 
+.result-line .count {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
 .aside {
-  color: var(--bone-3);
+  color: var(--text-3);
 }
 
 .expired-toggle {
-  margin-left: 12px;
+  margin-left: 14px;
 }
 
 .sort-hint {
   margin-left: auto;
-  font-size: 9.5px;
-  color: var(--bone-3);
+  font-size: 11.5px;
+  color: var(--text-3);
 }
 
 /* ---------- 表格 ---------- */
 
 .table-wrap {
-  --cols: 2px 70px minmax(170px, 1.15fr) 74px 56px 62px 64px minmax(160px, 0.95fr) 68px 104px 38px 84px minmax(160px, 1fr) 58px;
+  --cols: 78px minmax(184px, 1.2fr) 86px 60px 66px 104px minmax(150px, 1fr) 78px 120px 44px 106px minmax(152px, 1fr) 90px;
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
 }
 
 /* 护甲页没有槽位，只有一列 armor。 */
 .table-wrap.is-armor {
-  --cols: 2px 70px minmax(180px, 1.2fr) 60px 64px minmax(170px, 1fr) 68px 104px 38px 84px minmax(180px, 1.1fr) 58px;
+  --cols: 78px minmax(200px, 1.3fr) 62px 104px minmax(168px, 1.05fr) 78px 120px 44px 106px minmax(160px, 1.1fr) 90px;
 }
 
 .thead,
@@ -454,29 +470,28 @@ function jump(listing: Listing) {
   display: grid;
   grid-template-columns: var(--cols);
   align-items: center;
-  min-width: 1176px;
+  min-width: 1320px;
 }
 
 .table-wrap.is-armor .thead,
 .table-wrap.is-armor .trow {
-  min-width: 1078px;
+  min-width: 1210px;
 }
 
 .thead {
   position: sticky;
   top: 0;
   z-index: 3;
-  height: 27px;
-  border-bottom: 1px solid var(--rule);
-  background: var(--ink);
-  color: var(--bone-3);
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.04em;
+  height: 34px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-weight: 500;
 }
 
 .thead > span {
-  padding: 0 8px;
+  padding: 0 10px;
 }
 
 .thead .c-quality,
@@ -489,35 +504,34 @@ function jump(listing: Listing) {
 }
 
 .trow {
-  height: 36px;
-  border-bottom: 1px solid var(--rule-soft);
-  font-size: 12px;
+  height: 42px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 12.5px;
+  transition: background-color 90ms ease;
+}
+
+.trow:last-child {
+  border-bottom: 0;
 }
 
 .trow:hover {
-  background: var(--ink-2);
+  background: var(--surface-2);
+}
+
+.trow.is-expired {
+  background: #fcfcfd;
 }
 
 .trow > span {
-  padding: 0 8px;
+  padding: 0 10px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.spine {
-  align-self: stretch;
-  padding: 0 !important;
-  background: var(--rarity);
-  opacity: 0.9;
-}
-
-.trow.is-expired {
-  color: var(--bone-3);
-}
-
-.trow.is-expired .spine {
-  opacity: 0.24;
+.c-id {
+  font-size: 11.5px;
+  color: var(--text-3);
 }
 
 .c-item {
@@ -528,42 +542,35 @@ function jump(listing: Listing) {
 }
 
 .c-item .name {
-  font-family: var(--serif);
-  font-size: 14px;
-  letter-spacing: 0.002em;
-  color: var(--bone);
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .trow.is-expired .c-item .name {
-  color: var(--bone-3);
+  color: var(--text-3);
   text-decoration: line-through;
-  text-decoration-color: var(--rule-strong);
+  text-decoration-color: var(--line-strong);
+}
+
+.trow.is-expired .c-price,
+.trow.is-expired .c-quality,
+.trow.is-expired .c-bids {
+  color: var(--text-3);
 }
 
 .sub {
-  font-size: 9.5px;
+  font-size: 11px;
   font-style: normal;
-  color: var(--bone-3);
+  color: var(--text-3);
 }
 
 .c-slot {
-  font-size: 10.5px;
-  color: var(--bone-3);
-}
-
-.rarity {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-family: var(--mono);
-  font-size: 9.5px;
-  color: var(--rarity);
-}
-
-.rarity.r-none {
-  color: var(--bone-3);
+  font-size: 11.5px;
+  color: var(--text-3);
 }
 
 .c-bonuses {
@@ -581,88 +588,110 @@ function jump(listing: Listing) {
 }
 
 .b-type-name {
-  font-family: var(--mono);
-  font-size: 10px;
-  color: var(--bone-3);
+  font-size: 11.5px;
+  color: var(--text-2);
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .bonus b {
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 500;
-  color: var(--bone-2);
+  color: var(--text);
 }
 
 .c-quality,
 .c-price {
   text-align: right;
-  font-size: 12px;
-  color: var(--bone-2);
+  font-size: 12.5px;
+  color: var(--text-2);
 }
 
 .c-price {
-  color: var(--bone);
+  color: var(--text);
+  font-weight: 600;
 }
 
 .c-bids {
   text-align: right;
-  font-size: 10px;
-  color: var(--bone-3);
+  font-size: 11.5px;
+  color: var(--text-3);
 }
 
 .c-time {
-  font-size: 10.5px;
-  color: var(--bone-2);
+  text-align: right;
 }
 
-.trow.is-expired .c-time {
-  color: var(--bone-3);
+.time-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 62px;
+  height: 23px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.time-badge.is-soon {
+  border-color: #f6d5d5;
+  background: #fdf5f5;
+  color: var(--bad);
+}
+
+.trow.is-expired .time-badge {
+  border-color: var(--line-soft);
+  background: var(--surface-2);
+  color: var(--text-3);
 }
 
 .c-combat {
   text-align: right;
-  font-size: 11px;
-  color: var(--bone-2);
+  font-size: 12px;
+  color: var(--text-2);
 }
 
 .c-trade {
   display: flex;
   flex-direction: column;
   gap: 0;
-  line-height: 1.36;
+  line-height: 1.4;
   overflow: hidden;
 }
 
 .trader {
   display: flex;
   align-items: baseline;
-  gap: 4px;
+  gap: 5px;
   min-width: 0;
 }
 
 .role {
-  flex: 0 0 42px;
+  flex: 0 0 46px;
   font-style: normal;
-  font-size: 9px;
-  color: var(--bone-3);
+  font-size: 10.5px;
+  color: var(--text-3);
 }
 
 .who {
   min-width: 0;
-  font-size: 10.5px;
+  font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .who-none {
-  color: var(--bone-3);
+  color: var(--text-3);
   text-decoration: none;
 }
 
 .trow.is-expired .c-trade {
-  opacity: 0.55;
+  opacity: 0.6;
 }
 
 .c-jump {
@@ -670,18 +699,24 @@ function jump(listing: Listing) {
 }
 
 .jump {
-  padding: 0;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text-2);
   font-family: var(--mono);
-  font-size: 9.5px;
-  color: var(--patina);
-  border-bottom: 1px solid transparent;
+  font-size: 11px;
+  transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
 }
 
 .jump:hover {
-  border-bottom-color: var(--patina-line);
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
 }
 
 .muted {
-  color: var(--bone-3);
+  color: var(--text-3);
 }
 </style>

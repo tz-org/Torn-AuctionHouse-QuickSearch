@@ -111,7 +111,7 @@ Torn 的拍卖行（`amarket.php`）只能逐页翻：每页 10 条、按结束�
 
 ### 技术栈与形态
 
-- Vue 3 + TypeScript + Vite。界面控件自建（`src/ui`：输入、数值、下拉、chips、复选、开关），不引入 UI 组件库——深色主题与紧凑密度需要完全掌控，库的默认外观只会被逐条覆盖。
+- Vue 3 + TypeScript + Vite。界面控件自建（`src/ui`：输入、数值、下拉、chips、复选、开关），不引入 UI 组件库——浅色扁平视觉与高密度数据排版需要完全掌控，库的默认圆角、阴影与字号只会被逐条覆盖，包体也换不来收益。
 - 纯静态构建产物，可托管于任意静态站点服务。
 - 无后端、无代理、无遥测。所有请求直连 `https://api.torn.com/v2`（CORS 已实测放行，`Access-Control-Allow-Origin: *`，预检允许 `Authorization`）。
 

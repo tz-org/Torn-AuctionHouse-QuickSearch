@@ -61,6 +61,11 @@ watch(kind, (next) => {
   if (next === 'Armor') slotChoice.value = []
 })
 
+/** 十五分钟内结束的标红。 */
+function isSoon(listing: Listing) {
+  return listing.endTime > now.value && listing.endTime - now.value < 900 /* 秒 */
+}
+
 function jump(listing: Listing) {
   const page = pageById.value.get(listing.id)
   if (!page) return
@@ -157,7 +162,7 @@ function jump(listing: Listing) {
 
       <div class="main">
         <div class="list-head">
-          <span class="counts"><b class="num">{{ live.length }}</b> 条在售 <span class="muted">共 {{ all.length }} 条</span></span>
+          <span class="counts"><b class="num">{{ live.length }}</b> 条在售 <span v-if="all.length > live.length" class="muted">共 {{ all.length }} 条</span></span>
           <UiSwitch v-model="showExpired" label="显示已结束" />
           <span class="sort-hint num">按结束时间升序</span>
         </div>
@@ -167,11 +172,11 @@ function jump(listing: Listing) {
             v-for="listing in visible"
             :key="listing.id"
             class="card"
-            :class="[`r-${listing.rarity ?? 'none'}`, { 'is-expired': listing.endTime <= now }]"
+            :class="{ 'is-expired': listing.endTime <= now }"
           >
             <div class="lot">
               <span class="lot-id num">#{{ listing.id }}</span>
-              <span class="rarity num" :class="`r-${listing.rarity ?? 'none'}`">
+              <span class="rarity-pill" :class="`r-${listing.rarity ?? 'none'}`">
                 <i class="dot" />
                 {{ rarityLabel(listing.rarity) }}
               </span>
@@ -246,14 +251,16 @@ function jump(listing: Listing) {
                 <span class="ended-tag">已结束</span>
               </template>
               <template v-else>
-                <span class="time num">{{ formatTimeLeft(listing.endTime, now) }}</span>
+                <span class="time-badge num" :class="{ 'is-soon': isSoon(listing) }">
+                  {{ formatTimeLeft(listing.endTime, now) }}
+                </span>
                 <button
                   type="button"
                   class="jump"
                   :title="`跳到游戏内第 ${pageById.get(listing.id)} 页`"
                   @click="jump(listing)"
                 >
-                  第 {{ pageById.get(listing.id) }} 页
+                  第 {{ pageById.get(listing.id) }} 页 →
                 </button>
               </template>
             </footer>
@@ -270,7 +277,7 @@ function jump(listing: Listing) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding-bottom: 52px;
+  padding-bottom: 56px;
 }
 
 /* ---------- 顶栏 ---------- */
@@ -278,59 +285,64 @@ function jump(listing: Listing) {
 .bar {
   flex: 0 0 auto;
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: 18px;
-  height: 44px;
-  padding: 0 14px;
-  border-bottom: 1px solid var(--rule-soft);
+  height: 46px;
+  padding: 6px 18px 0;
 }
 
 .kinds {
   display: flex;
-  gap: 18px;
+  gap: 4px;
 }
 
 .kind {
-  display: flex;
+  display: inline-flex;
   align-items: baseline;
   gap: 6px;
-  border-bottom: 1px solid transparent;
-  color: var(--bone-3);
-  font-size: 12.5px;
-  transition: color 120ms ease, border-color 120ms ease;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 7px;
+  color: var(--text-2);
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
 .kind:hover {
-  color: var(--bone);
+  background: #ebebee;
+  color: var(--text);
 }
 
 .kind.is-active {
-  border-bottom-color: var(--patina);
-  color: var(--bone);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+  color: var(--accent-strong);
+  font-weight: 600;
 }
 
 .kind-count {
-  font-size: 9.5px;
-  color: var(--bone-3);
+  font-size: 11px;
+  color: var(--text-3);
 }
 
 .kind.is-active .kind-count {
-  color: var(--patina);
+  color: var(--accent);
 }
 
 .snapshot {
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 10.5px;
-  color: var(--bone-3);
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--text-3);
   white-space: nowrap;
 }
 
 .snapshot b {
-  color: var(--bone-2);
-  font-weight: 400;
+  color: var(--text-2);
+  font-weight: 500;
 }
 
 /* ---------- 分栏 ---------- */
@@ -339,58 +351,62 @@ function jump(listing: Listing) {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: 264px minmax(0, 1fr);
+  grid-template-columns: 284px minmax(0, 1fr);
+  gap: 16px;
+  padding: 0 18px;
 }
 
 .rail {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
   overflow: auto;
-  padding: 16px 16px 24px;
-  border-right: 1px solid var(--rule);
-  background: var(--ink-2);
+  margin-bottom: 12px;
+  padding: 16px 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
 }
 
 .sec {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
 }
 
-/* 分组标题后面拉一条发丝线，代替额外的分割块 */
 .sec h2 {
   display: flex;
   align-items: center;
   gap: 10px;
   margin: 0;
-  color: var(--bone-3);
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
+/* 分组标题后面拉一条发丝线，代替额外的分割块 */
 .sec h2::after {
   content: '';
   flex: 1 1 auto;
   height: 1px;
-  background: var(--rule-soft);
+  background: var(--line-soft);
 }
 
 .hint {
-  margin: -3px 0 1px;
-  color: var(--bone-3);
-  font-size: 10px;
+  margin: -4px 0 0;
+  color: var(--text-3);
+  font-size: 11px;
   line-height: 1.5;
 }
 
 .bc {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 6px;
-  border: 1px solid var(--rule-soft);
-  background: var(--ink);
+  gap: 5px;
+  padding: 7px;
+  border: 1px solid var(--line-soft);
+  border-radius: 7px;
+  background: var(--surface-2);
 }
 
 .bc-top {
@@ -411,17 +427,17 @@ function jump(listing: Listing) {
 
 .bc-num,
 .q-num {
-  width: 64px;
+  width: 68px;
 }
 
 .dash {
-  color: var(--bone-3);
+  color: var(--text-3);
   font-size: 11px;
 }
 
 .add {
   align-self: stretch;
-  color: var(--bone-3);
+  color: var(--text-2);
 }
 
 .full {
@@ -431,19 +447,19 @@ function jump(listing: Listing) {
 .q-row {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
 }
 
 .quick {
   align-self: flex-start;
-  padding: 0 8px;
+  padding: 0 9px;
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: 11px;
 }
 
 .clear {
   align-self: stretch;
-  color: var(--bone-3);
+  color: var(--text-3);
 }
 
 /* ---------- 列表头 ---------- */
@@ -451,7 +467,7 @@ function jump(listing: Listing) {
 .main {
   min-width: 0;
   overflow: auto;
-  padding: 0 18px 28px;
+  padding-right: 2px;
 }
 
 .list-head {
@@ -461,65 +477,51 @@ function jump(listing: Listing) {
   display: flex;
   align-items: center;
   gap: 16px;
-  height: 36px;
-  border-bottom: 1px solid var(--rule-soft);
-  background: var(--void);
-  color: var(--bone-3);
-  font-size: 10.5px;
+  height: 40px;
+  background: var(--page);
+  color: var(--text-3);
+  font-size: 12.5px;
 }
 
 .counts .num {
-  color: var(--bone);
-  font-size: 12px;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .muted {
   margin-left: 8px;
-  color: var(--bone-3);
+  color: var(--text-3);
 }
 
 .sort-hint {
   margin-left: auto;
-  font-size: 9.5px;
+  font-size: 11.5px;
 }
 
 /* ---------- 卡片网格 ---------- */
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(302px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(316px, 1fr));
   gap: 12px;
-  padding-top: 12px;
+  padding: 4px 0 20px;
 }
 
 .card {
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: 12px 14px 11px 17px;
-  border: 1px solid var(--rule);
-  background: var(--panel);
-  transition: border-color 130ms ease;
-}
-
-/* rarity 书脊：三种结构共用的识别装置 */
-.card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 2px;
-  background: var(--rarity);
-  opacity: 0.9;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  transition: border-color 130ms ease, box-shadow 130ms ease;
 }
 
 .card:hover {
-  border-color: var(--rule-strong);
-}
-
-.card:hover::before {
-  opacity: 1;
+  border-color: #cfcfd6;
+  box-shadow: 0 4px 16px rgba(24, 24, 27, 0.07);
 }
 
 .lot {
@@ -530,30 +532,17 @@ function jump(listing: Listing) {
 }
 
 .lot-id {
-  font-size: 9.5px;
-  color: var(--bone-3);
-}
-
-.rarity {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 9.5px;
-  color: var(--rarity);
-}
-
-.rarity.r-none {
-  color: var(--bone-3);
+  font-size: 11px;
+  color: var(--text-3);
 }
 
 .lot-name {
-  margin: 5px 0 2px;
+  margin: 9px 0 3px;
   overflow: hidden;
-  color: var(--bone);
-  font-family: var(--serif);
+  color: var(--text);
   font-size: 17px;
-  font-weight: 400;
-  letter-spacing: 0.002em;
+  font-weight: 600;
+  letter-spacing: -0.012em;
   line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -565,56 +554,57 @@ function jump(listing: Listing) {
   align-items: center;
   gap: 8px;
   margin: 0;
-  color: var(--bone-3);
-  font-size: 9.5px;
+  color: var(--text-3);
+  font-size: 11px;
 }
 
 .meta .kind {
   padding-left: 8px;
-  border-left: 1px solid var(--rule);
+  border-left: 1px solid var(--line);
 }
 
 .bonuses {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  min-height: 24px;
-  margin-top: 9px;
+  gap: 5px;
+  min-height: 26px;
+  margin-top: 11px;
 }
 
 .tag {
   display: inline-flex;
   align-items: baseline;
   gap: 5px;
-  padding: 2px 6px;
-  border: 1px solid var(--rule-soft);
-  background: var(--ink);
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--surface-3);
 }
 
 .tag b {
-  color: var(--bone-3);
-  font-family: var(--mono);
-  font-size: 9.5px;
+  color: var(--text-2);
+  font-size: 11px;
   font-weight: 400;
 }
 
 .tag i {
-  color: var(--bone-2);
-  font-size: 10.5px;
+  color: var(--text);
+  font-size: 11.5px;
   font-style: normal;
+  font-weight: 500;
 }
 
 .none {
   align-self: center;
-  color: var(--bone-3);
-  font-size: 10.5px;
+  color: var(--text-3);
+  font-size: 11.5px;
 }
 
-/* 价格独占一行：卡片里唯一放大到 18px 的数字 */
+/* 价格独占一行：卡片里唯一放大到 20px 的数字 */
 .ledger {
   margin-top: auto;
-  padding-top: 9px;
-  border-top: 1px solid var(--rule-soft);
+  padding-top: 11px;
+  border-top: 1px solid var(--line-soft);
 }
 
 .figs {
@@ -627,19 +617,19 @@ function jump(listing: Listing) {
 .fig {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
 }
 
 .fig .k {
-  color: var(--bone-3);
-  font-size: 9px;
+  color: var(--text-3);
+  font-size: 10.5px;
 }
 
 .fig .v {
   overflow: hidden;
-  color: var(--bone-2);
-  font-size: 13px;
+  color: var(--text);
+  font-size: 13.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -648,25 +638,27 @@ function jump(listing: Listing) {
   display: flex;
   align-items: baseline;
   gap: 9px;
-  margin-top: 9px;
-  padding-top: 7px;
-  border-top: 1px solid var(--rule-soft);
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line-soft);
 }
 
 .price-line .k {
-  color: var(--bone-3);
-  font-size: 9px;
+  color: var(--text-3);
+  font-size: 10.5px;
 }
 
 .price-line .bids {
-  color: var(--bone-3);
-  font-size: 9px;
+  color: var(--text-3);
+  font-size: 10.5px;
 }
 
 .price-line .v {
   margin-left: auto;
-  color: var(--bone);
-  font-size: 18px;
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
   line-height: 1.1;
   white-space: nowrap;
 }
@@ -674,10 +666,10 @@ function jump(listing: Listing) {
 .provenance {
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  margin-top: 9px;
-  padding-top: 7px;
-  border-top: 1px solid var(--rule-soft);
+  gap: 2px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line-soft);
 }
 
 .trader {
@@ -688,22 +680,22 @@ function jump(listing: Listing) {
 }
 
 .role {
-  flex: 0 0 42px;
-  color: var(--bone-3);
-  font-size: 9px;
+  flex: 0 0 48px;
+  color: var(--text-3);
+  font-size: 10.5px;
   font-style: normal;
 }
 
 .who {
   min-width: 0;
   overflow: hidden;
-  font-size: 10.5px;
+  font-size: 11.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .who-none {
-  color: var(--bone-3);
+  color: var(--text-3);
   text-decoration: none;
 }
 
@@ -712,35 +704,48 @@ function jump(listing: Listing) {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 8px;
-}
-
-.time {
-  color: var(--bone-2);
-  font-size: 10.5px;
+  margin-top: 10px;
 }
 
 .time.ended {
-  color: var(--bone-3);
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.time-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 23px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--text-2);
+  font-size: 11px;
+}
+
+.time-badge.is-soon {
+  border-color: #f6d5d5;
+  background: #fdf5f5;
+  color: var(--bad);
 }
 
 .jump {
-  padding: 0;
-  border-bottom: 1px solid transparent;
-  color: var(--patina);
+  color: var(--accent);
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: 11px;
 }
 
 .jump:hover {
-  border-bottom-color: var(--patina-line);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .ended-tag {
-  padding: 1px 6px;
-  border: 1px solid var(--rule);
-  color: var(--bone-3);
-  font-size: 9px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text-3);
+  font-size: 10.5px;
 }
 
 /* 已结束：内容退后，页脚的时间与标签保留 */
@@ -755,10 +760,6 @@ function jump(listing: Listing) {
 
 .card.is-expired .lot-name {
   text-decoration: line-through;
-  text-decoration-color: var(--rule-strong);
-}
-
-.card.is-expired::before {
-  opacity: 0.24;
+  text-decoration-color: var(--line-strong);
 }
 </style>
