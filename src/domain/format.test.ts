@@ -146,6 +146,29 @@ describe('强度展示', () => {
     expect(formatTtkDelta(0)).toBe('0%')
     expect(formatTtkDelta(-0.0004)).toBe('0%')
   })
+
+  it('TTK 降幅：极小值四舍五入到 0，不再带符号', () => {
+    expect(formatTtkDelta(0.0004)).toBe('0%')
+    expect(formatTtkDelta(-1e-9)).toBe('0%')
+    expect(formatTtkDelta(1e-9)).toBe('0%')
+    expect(formatTtkDelta(-0.0051)).toBe('−0.5%')
+    expect(formatTtkDelta(0.0051)).toBe('+0.5%')
+  })
+
+  it('TTK 降幅：极端量级不截断，符号与量级都存在', () => {
+    expect(formatTtkDelta(-1)).toBe('−100%')
+    expect(formatTtkDelta(2)).toBe('+200%')
+  })
+
+  it('面板分位：极小值显示为 P0，不出现 P0.0', () => {
+    expect(formatPanelPercentile(0.0001)).toBe('P0')
+    expect(formatPanelPercentile(0.9999)).toBe('P100')
+  })
+
+  it('标准口径 TTK：小数位不足时补零，不四舍五入成整数', () => {
+    expect(formatTtk(9.5)).toBe('9.50')
+    expect(formatTtk(0)).toBe('0.00')
+  })
 })
 
 describe('模型基线', () => {
