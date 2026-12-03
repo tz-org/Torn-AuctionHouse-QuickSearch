@@ -2,7 +2,13 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { emptyCriteria, matches } from './filter'
-import { formatReferencePrice, formatReferenceRange } from './format'
+import {
+  formatPanelPercentile,
+  formatReferencePrice,
+  formatReferenceRange,
+  formatTtk,
+  formatTtkDelta,
+} from './format'
 import { jumpTargetsOf, sortByEndTime } from './jump'
 import type { Listing } from './types'
 import { valuateListings, valuateWeapon, type ValuationModel } from './valuation'
@@ -139,6 +145,118 @@ describe('跨语言一致性：金标准', () => {
       const single = valuateWeapon(item, model)
       expect(single).not.toBeNull()
       expect(batch.get(item.id)).toEqual(single)
+    }
+  })
+})
+
+describe('强度指标：金标准分布', () => {
+  const evaluated = rows.map((row) => ({ row, value: valuateWeapon(listingFromGolden(row), model) }))
+
+  it('46 行中零 bonus 一行降幅为 0，七行 bonus 反而延长 TTK，其余为负', () => {
+    const noBonus = evaluated.filter((item) => !item.row.e1 && !item.row.e2)
+    expect(noBonus).toHaveLength(1)
+    for (const { row, value } of noBonus) {
+      expect(value, row.name).not.toBeNull()
+      expect(value?.ttkDelta, `${row.name} 零 bonus 降幅`).toBe(0)
+      expect(formatTtkDelta(value?.ttkDelta ?? 0), `${row.name} 零 bonus 展示`).toBe('0%')
+    }
+
+    const slower = evaluated.filter((item) => item.row.ttk > item.row.ttk_base)
+    expect(slower, '金标准里应有 7 条降幅为正的真实样本').toHaveLength(7)
+    for (const { row, value } of slower) {
+      expect(value, row.name).not.toBeNull()
+      expect(value?.ttkDelta, `${row.name} 应显示 +`).toBeGreaterThan(0)
+      expect(formatTtkDelta(value?.ttkDelta ?? 0), `${row.name} 展示`).toMatch(/^\+/)
+    }
+
+    const faster = evaluated.filter((item) => item.row.ttk < item.row.ttk_base)
+    expect(faster).toHaveLength(38)
+    for (const { row, value } of faster) {
+      expect(value, row.name).not.toBeNull()
+      expect(value?.ttkDelta, `${row.name} 应显示 −`).toBeLessThan(0)
+      expect(formatTtkDelta(value?.ttkDelta ?? 0), `${row.name} 展示`).toMatch(/^−/)
+    }
+  })
+
+  it('主行 `面板分位 · TTK 降幅` 组合正确：零 bonus 行为 P25.7 · 0%', () => {
+    const zero = evaluated.find((item) => !item.row.e1 && !item.row.e2)
+    expect(zero).toBeDefined()
+    if (!zero?.value) return
+
+    const main = `${formatPanelPercentile(zero.value.panelPercentile)} · ${formatTtkDelta(zero.value.ttkDelta)}`
+    expect(main).toBe('P25.7 · 0%')
+  })
+
+  it('副行标准口径 TTK 两位小数，抽样行与金标准逐位一致', () => {
+    // 全量行受源实现 3 位小数输出的舍入影响，可能差 0.01；逐位一致只对抽样行断言，
+    // 全量行另用 0.005 的展示精度断言守住回归。
+    const sample = ['Riding Crop', 'MP 40', 'Cobra Derringer', 'Axe']
+    for (const name of sample) {
+      const { row, value } = evaluated.find((item) => item.row.name === name) ?? {}
+      expect(row, `${name} 应在金标准中`).toBeDefined()
+      expect(value, name).not.toBeNull()
+      if (!row || !value) continue
+      expect(formatTtk(value.ttk), `${name} #${row.id}`).toBe(row.ttk.toFixed(2))
+    }
+
+    for (const { row, value } of evaluated) {
+      expect(value, row.name).not.toBeNull()
+      if (!value) continue
+      expect(formatTtk(value.ttk), `${row.name} #${row.id}`).toMatch(/^\d+\.\d{2}$/)
+      expect(Math.abs(value.ttk - row.ttk), `${row.name} #${row.id}`).toBeLessThan(1e-3)
+    }
+  })
+
+  it('档位跃迁真实样本 MP 40 / Cobra Derringer 仍在金标准内且中位价复现', () => {
+    for (const name of ['MP 40', 'Cobra Derringer']) {
+      const row = rows.find((item) => item.name === name)
+      expect(row, `${name} 应留在金标准里`).toBeDefined()
+      if (!row) continue
+
+      const value = valuateWeapon(listingFromGolden(row), model)
+      expect(value, name).not.toBeNull()
+      if (!value) continue
+
+      expect(Math.abs(value.median - row.median) / row.median, `${name} median`).toBeLessThan(1e-6)
+      // 降幅方向仍与金标准的 ttk / ttk_base 一致（MP 40 为正，Cobra Derringer 为负）。
+      expect(Math.sign(value.ttkDelta), `${name} 降幅方向`).toBe(Math.sign(row.ttk - row.ttk_base))
+    }
+  })
+})
+
+describe('同型号面板分位单调性', () => {
+  /** 在给定分位表里取第一个 p ≥ target 的真实面板值。 */
+  function valueAt(table: readonly (readonly [number, number])[], target: number): number {
+    return (table.find(([, p]) => p >= target) ?? table[table.length - 1])[0]
+  }
+
+  it('damage 与 accuracy 同时升高时，面板分位单调不减（MP 40 真实分位表）', () => {
+    const mo = model.models.find((entry) => entry.name === 'MP 40')
+    expect(mo, '模型应收录 MP 40').toBeDefined()
+    if (!mo) return
+
+    const points = [0.1, 0.5, 0.9].map((target) => ({
+      damage: valueAt(mo.dmP, target),
+      accuracy: valueAt(mo.acP, target),
+    }))
+
+    // 前提成立：取出的真实面板值确实逐个升高。
+    for (let i = 1; i < points.length; i += 1) {
+      expect(points[i].damage).toBeGreaterThan(points[i - 1].damage)
+      expect(points[i].accuracy).toBeGreaterThan(points[i - 1].accuracy)
+    }
+
+    const percentiles = points.map((point) => {
+      const value = valuateWeapon(
+        listing({ name: 'MP 40', bonuses: [], stats: { ...point, armor: null } }),
+        model,
+      )
+      expect(value).not.toBeNull()
+      return value?.panelPercentile ?? Number.NaN
+    })
+
+    for (let i = 1; i < percentiles.length; i += 1) {
+      expect(percentiles[i], `第 ${i} 组面板值的分位`).toBeGreaterThanOrEqual(percentiles[i - 1])
     }
   })
 })
