@@ -16,6 +16,8 @@ import {
 import { isExpired, jumpTargetsOf, sortByEndTime } from '../domain/jump'
 import { listingsOfKind } from '../domain/kind'
 import type { FilterCriteria, Kind, Listing, Snapshot } from '../domain/types'
+import { valuateListings, type ValuationModel, type WeaponValuation } from '../domain/valuation'
+import type { ValuationModelStatus } from '../state/useValuationModel'
 import FilterPanel from '../components/FilterPanel.vue'
 import UiSwitch from '../ui/UiSwitch.vue'
 
@@ -32,6 +34,8 @@ const props = defineProps<{
   catalogMissing: number
   catalogLoading: boolean
   catalogError: ApiError | null
+  valuationModel: ValuationModel | null
+  valuationStatus: ValuationModelStatus
   criteria: FilterCriteria
   showExpired: boolean
   /** 真实时钟（unix 秒），父级每秒推进。 */
@@ -68,6 +72,12 @@ const kindListings = computed(() => listingsOfKind(joined.value, props.kind))
 
 /** 已结束条目默认不显示；倒计时走到 0 时它会自动从列表消失。 */
 const live = computed(() => kindListings.value.filter((listing) => !isExpired(listing, props.now)))
+
+/** 仅对武器页未结束条目计算估值；不参与筛选判定与跳转偏移。 */
+const valuations = computed<Map<number, WeaponValuation>>(() => {
+  if (isArmor.value || !props.valuationModel) return new Map()
+  return valuateListings(live.value, props.valuationModel)
+})
 
 /** 命中筛选的全部条目（含已结束）：只跑一次 matches，其余集合都由它派生。 */
 const matchedAll = computed(() => kindListings.value.filter((listing) => matches(listing, criteria.value)))
@@ -160,6 +170,7 @@ function clearFilters() {
         <span class="c-rarity">rarity</span>
         <span class="c-bonuses">bonuses</span>
         <span class="c-quality">quality</span>
+        <span v-if="!isArmor" class="c-ref-price">参考价</span>
         <span class="c-price">price</span>
         <span class="c-bids">bids</span>
         <span class="c-time">剩余</span>
@@ -201,6 +212,12 @@ function clearFilters() {
           <span v-else class="muted">无</span>
         </span>
         <span class="c-quality num">{{ formatQuality(listing.quality) }}</span>
+        <span v-if="!isArmor" class="c-ref-price num">
+          <template v-if="valuations.get(listing.id)">
+            {{ formatPrice(Math.round(valuations.get(listing.id)!.median)) }}
+          </template>
+          <span v-else class="muted">—</span>
+        </span>
         <span class="c-price num">{{ formatPrice(listing.price) }}</span>
         <span class="c-bids num">{{ listing.bids }}</span>
         <span class="c-time">
@@ -333,7 +350,7 @@ function clearFilters() {
 /* ---------- 表格 ---------- */
 
 .table-wrap {
-  --cols: 78px minmax(184px, 1.2fr) 86px 60px 66px 104px minmax(150px, 1fr) 78px 120px 44px 106px 92px minmax(152px, 1fr);
+  --cols: 78px minmax(184px, 1.2fr) 86px 60px 66px 104px minmax(150px, 1fr) 78px 132px 120px 44px 106px 92px minmax(152px, 1fr);
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
@@ -342,7 +359,7 @@ function clearFilters() {
   background: var(--surface);
 }
 
-/* 护甲没有槽位列，战斗数值只有一列 armor。 */
+/* 护甲没有槽位列与参考价列，战斗数值只有一列 armor。 */
 .table-wrap.is-armor {
   --cols: 78px minmax(200px, 1.3fr) 66px 104px minmax(160px, 1fr) 78px 120px 44px 106px 92px minmax(152px, 1fr);
 }
@@ -352,6 +369,11 @@ function clearFilters() {
   display: grid;
   grid-template-columns: var(--cols);
   align-items: center;
+  min-width: 1442px;
+}
+
+.table-wrap.is-armor .thead,
+.table-wrap.is-armor .trow {
   min-width: 1310px;
 }
 
@@ -372,6 +394,7 @@ function clearFilters() {
 }
 
 .thead .c-quality,
+.thead .c-ref-price,
 .thead .c-price,
 .thead .c-bids,
 .thead .c-time,
@@ -475,6 +498,7 @@ function clearFilters() {
 }
 
 .c-quality,
+.c-ref-price,
 .c-price {
   text-align: right;
   font-size: 12.5px;
