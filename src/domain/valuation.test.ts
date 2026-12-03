@@ -189,8 +189,8 @@ describe('主特效判定', () => {
       const rankOf = (name: string, value: number) => {
         const tiers = effects.get(name)?.tiers
         if (!tiers) return 0
-        if (tiers.red[0] <= value && value <= tiers.red[1]) return RANK.Red
-        if (tiers.orange[0] <= value && value <= tiers.orange[1]) return RANK.Orange
+        if (tiers.red && tiers.red[0] <= value && value <= tiers.red[1]) return RANK.Red
+        if (tiers.orange && tiers.orange[0] <= value && value <= tiers.orange[1]) return RANK.Orange
         return RANK.Yellow
       }
       return rankOf(row.e2, row.b2) > rankOf(row.e1, row.b1)
@@ -222,6 +222,21 @@ describe('边界与纯函数性', () => {
   it('同一输入重复调用结果完全相同', () => {
     const input = listing()
     expect(valuateWeapon(input, model)).toEqual(valuateWeapon(input, model))
+  })
+
+  it('特效档位表缺失某一档时按已有档位判定，不抛错', () => {
+    const effect = model.effects.find((item) => item.name === 'Backstab')
+    expect(effect).toBeDefined()
+    if (!effect) return
+
+    const patched: ValuationModel = {
+      ...model,
+      effects: model.effects.map((item) =>
+        item.name === 'Backstab' ? { ...item, tiers: { orange: [10, 20], yellow: [1, 9] } as typeof item.tiers } : item,
+      ),
+    }
+    expect(() => valuateWeapon(listing({ bonuses: [{ type: 'Backstab', value: 40 }] }), patched)).not.toThrow()
+    expect(valuateWeapon(listing({ bonuses: [{ type: 'Backstab', value: 40 }] }), patched)).not.toBeNull()
   })
 })
 

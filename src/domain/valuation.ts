@@ -45,7 +45,7 @@ export interface ValuationEffect {
   s2: number
   p1: PercentileTable
   p2: PercentileTable
-  tiers: Record<'yellow' | 'orange' | 'red', readonly [number, number]> | null
+  tiers: Partial<Record<'yellow' | 'orange' | 'red', readonly [number, number]>> | null
 }
 
 export interface ValuationCoefficients {
@@ -158,8 +158,10 @@ function tierOf(effects: Map<string, ValuationEffect>, name: string, v: number):
     const range = tiers[key]
     if (range && range[0] <= v && v <= range[1]) return TIER_LABEL[key]
   }
-  const closest = [...TIER_KEYS].sort((a, b) => Math.abs(v - tiers[a][0]) - Math.abs(v - tiers[b][0]))
-  return TIER_LABEL[closest[0]]
+  // 部分特效缺少某些档位（如只有 orange / yellow）：只按实际存在的档位找最近者。
+  const keys = Object.keys(tiers) as Array<keyof typeof tiers>
+  const closest = keys.sort((a, b) => Math.abs(v - tiers[a]![0]) - Math.abs(v - tiers[b]![0]))
+  return closest.length > 0 ? TIER_LABEL[closest[0] as (typeof TIER_KEYS)[number]] : null
 }
 
 /** TTK 代理式：对数尺度线性组合。逐字移植自源实现 `ttkOf`。 */
