@@ -8,7 +8,7 @@ export type { ValuationModelLoader }
 export interface ValuationState {
   model: ShallowRef<ValuationModel | null>
   status: Ref<ValuationStatus>
-  /** 只成功加载一次；loading / ready 时直接返回，失败不自动重试。 */
+  /** 只尝试一次：成功后持有模型，失败后不再重试，也不把错误抛给调用方。 */
   load: () => Promise<void>
 }
 
@@ -17,7 +17,8 @@ export function useValuation(loader: ValuationModelLoader): ValuationState {
   const status = ref<ValuationStatus>('idle')
 
   async function load(): Promise<void> {
-    if (status.value === 'loading' || status.value === 'ready') return
+    // idle 之外一律短路：loading 去重、ready 幂等、error 不再自动重试。
+    if (status.value !== 'idle') return
     status.value = 'loading'
     try {
       model.value = await loader.load()
