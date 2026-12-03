@@ -24,6 +24,10 @@ function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0
 }
 
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+
 /** 分位表：[number, number] 数组。 */
 function isPairTable(value: unknown): value is Array<[number, number]> {
   return (
@@ -32,6 +36,126 @@ function isPairTable(value: unknown): value is Array<[number, number]> {
       (pair) => Array.isArray(pair) && pair.length === 2 && Number.isFinite(pair[0]) && Number.isFinite(pair[1]),
     )
   )
+}
+
+function requireRecord(value: unknown, label: string): Record<string, unknown> {
+  if (!isRecord(value)) throw new Error(`${label} 不是对象`)
+  return value
+}
+
+function requirePairTable(value: unknown, label: string): void {
+  if (!isPairTable(value)) throw new Error(`${label} 不是合法分位表`)
+}
+
+function requireNumericFields(record: Record<string, unknown>, keys: readonly string[], label: string): void {
+  for (const key of keys) {
+    if (!isFiniteNumber(record[key])) throw new Error(`${label}.${key} 不是有限数`)
+  }
+}
+
+function requireNumberRecord(value: unknown, label: string): void {
+  const record = requireRecord(value, label)
+  for (const [key, item] of Object.entries(record)) {
+    if (!isFiniteNumber(item)) throw new Error(`${label}.${key} 不是有限数`)
+  }
+}
+
+function requireNumberArrayRecord(value: unknown, label: string): void {
+  const record = requireRecord(value, label)
+  for (const [key, item] of Object.entries(record)) {
+    if (!Array.isArray(item) || !item.every(isFiniteNumber)) throw new Error(`${label}.${key} 不是数值数组`)
+  }
+}
+
+function requireResidual(value: unknown, label: string): void {
+  const record = requireRecord(value, label)
+  requireNumericFields(record, ['p10', 'p25', 'p50', 'p75', 'p90'], label)
+}
+
+const COEF_NUMERIC_FIELDS = [
+  'b0',
+  'time',
+  'gu',
+  'v1p',
+  'v2p',
+  'pctl',
+  'pctl50',
+  'pctl80',
+  'pctl95',
+  'orap',
+  'redp',
+  'redlift',
+  'duallift',
+  'dualp',
+  'dualp60',
+  'dualp80',
+  'dualp90',
+  'dualO',
+  'dualR',
+  'dout',
+  'doutp2',
+  'wpair',
+  'v1p50',
+  'v1p80',
+  'v1p95',
+  'v2p50',
+  'v2p80',
+  'v2p95',
+] as const
+
+const TTK_NUMERIC_FIELDS = ['b0', 'dmg', 'acc', 'dmg2', 'acc2', 'dac', 'e12', 'eo', 'er'] as const
+
+const MODEL_NUMERIC_FIELDS = ['alpha', 'or', 'rd', 'u', 'do', 'ttkM'] as const
+
+const EFFECT_NUMERIC_FIELDS = ['b1', 'b2', 's1', 's2'] as const
+
+const TIER_KEYS = ['yellow', 'orange', 'red'] as const
+
+function parseCoefficients(value: unknown): void {
+  const coef = requireRecord(value, 'coef')
+  requireNumericFields(coef, COEF_NUMERIC_FIELDS, 'coef')
+  requirePairTable(coef.gh, 'coef.gh')
+}
+
+function parseTtk(value: unknown): void {
+  const ttk = requireRecord(value, 'ttk')
+  requireNumericFields(ttk, TTK_NUMERIC_FIELDS, 'ttk')
+  requireNumberRecord(ttk.p12, 'ttk.p12')
+  requireNumberRecord(ttk.model, 'ttk.model')
+  requireNumberArrayRecord(ttk.eff, 'ttk.eff')
+}
+
+function parseModel(value: unknown): void {
+  const model = requireRecord(value, 'models[]')
+  if (!isNonEmptyString(model.name)) throw new Error('估值模型含无效型号')
+  if (!isNonEmptyString(model.cat)) throw new Error(`型号 ${model.name} 缺少 cat`)
+  requirePairTable(model.dmP, `型号 ${model.name}.dmP`)
+  requirePairTable(model.acP, `型号 ${model.name}.acP`)
+  requirePairTable(model.h, `型号 ${model.name}.h`)
+  requireNumericFields(model, MODEL_NUMERIC_FIELDS, `型号 ${model.name}`)
+  if ('ef' in model && model.ef !== undefined) requireNumberRecord(model.ef, `型号 ${model.name}.ef`)
+}
+
+function parseEffect(value: unknown): void {
+  const effect = requireRecord(value, 'effects[]')
+  if (!isNonEmptyString(effect.name)) throw new Error('估值模型含无效特效')
+  if (!isNonEmptyString(effect.cls)) throw new Error(`特效 ${effect.name} 缺少 cls`)
+  requireNumericFields(effect, EFFECT_NUMERIC_FIELDS, `特效 ${effect.name}`)
+  requirePairTable(effect.p1, `特效 ${effect.name}.p1`)
+  requirePairTable(effect.p2, `特效 ${effect.name}.p2`)
+
+  if (effect.tiers === null) return
+  const tiers = requireRecord(effect.tiers, `特效 ${effect.name}.tiers`)
+  let present = 0
+  for (const key of TIER_KEYS) {
+    if (!(key in tiers) || tiers[key] === undefined) continue
+    const range = tiers[key]
+    if (!Array.isArray(range) || range.length !== 2 || !isFiniteNumber(range[0]) || !isFiniteNumber(range[1])) {
+      throw new Error(`特效 ${effect.name}.tiers.${key} 不是合法区间`)
+    }
+    present += 1
+  }
+  if (present === 0) throw new Error(`特效 ${effect.name}.tiers 没有任何档位`)
 }
 
 function parseManifest(value: unknown): ValuationManifest {
@@ -49,25 +173,32 @@ function parseAsset(value: unknown): ValuationModel {
   if (!isNonEmptyString(value.version)) throw new Error('估值模型缺少 version')
   if (!isNonEmptyString(value.baseline)) throw new Error('估值模型缺少 baseline')
   if (!isNonEmptyString(value.sourceHash)) throw new Error('估值模型缺少 sourceHash')
-  if (typeof value.weeks !== 'number' || !Number.isFinite(value.weeks)) throw new Error('估值模型缺少 weeks')
+  if (!isFiniteNumber(value.weeks)) throw new Error('估值模型缺少 weeks')
+  if (!isFiniteNumber(value.n)) throw new Error('估值模型缺少 n')
+  if (!isFiniteNumber(value.r2Recent)) throw new Error('估值模型缺少 r2Recent')
 
-  for (const key of ['coef', 'ttk', 'resid', 'residSeg', 'effpct', 'duals'] as const) {
-    if (!isRecord(value[key])) throw new Error(`估值模型缺少对象字段 ${key}`)
-  }
-  for (const key of ['weak', 'models', 'effects'] as const) {
-    if (!Array.isArray(value[key])) throw new Error(`估值模型缺少数组字段 ${key}`)
+  parseCoefficients(value.coef)
+  parseTtk(value.ttk)
+  requireResidual(value.resid, 'resid')
+
+  const residSeg = requireRecord(value.residSeg, 'residSeg')
+  for (const [key, segment] of Object.entries(residSeg)) requireResidual(segment, `residSeg.${key}`)
+
+  const effpct = requireRecord(value.effpct, 'effpct')
+  for (const [key, table] of Object.entries(effpct)) requirePairTable(table, `effpct.${key}`)
+
+  requireNumberRecord(value.duals, 'duals')
+
+  if (!Array.isArray(value.weak)) throw new Error('估值模型缺少数组字段 weak')
+  for (const item of value.weak) {
+    if (!isNonEmptyString(item)) throw new Error('weak 必须是非空字符串数组')
   }
 
-  for (const model of value.models as unknown[]) {
-    if (!isRecord(model) || !isNonEmptyString(model.name)) throw new Error('估值模型含无效型号')
-    if (!isPairTable(model.dmP) || !isPairTable(model.acP)) throw new Error(`型号 ${model.name} 的分位表不合法`)
-  }
+  if (!Array.isArray(value.models)) throw new Error('估值模型缺少数组字段 models')
+  for (const model of value.models) parseModel(model)
 
-  for (const effect of value.effects as unknown[]) {
-    if (!isRecord(effect) || !isNonEmptyString(effect.name)) throw new Error('估值模型含无效特效')
-    if ('p1' in effect && !Array.isArray(effect.p1)) throw new Error(`特效 ${effect.name} 的 p1 不合法`)
-    if ('p2' in effect && !Array.isArray(effect.p2)) throw new Error(`特效 ${effect.name} 的 p2 不合法`)
-  }
+  if (!Array.isArray(value.effects)) throw new Error('估值模型缺少数组字段 effects')
+  for (const effect of value.effects) parseEffect(effect)
 
   return value as unknown as ValuationModel
 }
