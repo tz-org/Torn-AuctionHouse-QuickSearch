@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { emptyCriteria, matches } from './filter'
+import { formatReferencePrice, formatReferenceRange } from './format'
 import { jumpTargetsOf, sortByEndTime } from './jump'
 import type { Listing } from './types'
 import { valuateListings, valuateWeapon, type ValuationModel } from './valuation'
@@ -98,6 +99,34 @@ describe('跨语言一致性：金标准', () => {
       expect(Math.abs(value.p75 - row.p75) / row.p75, `${row.name} p75`).toBeLessThan(1e-6)
       expect(Math.abs(value.ttk - row.ttk), `${row.name} ttk`).toBeLessThan(1e-3)
       expect(Math.abs(value.panelPercentile - row.pctl), `${row.name} pctl`).toBeLessThan(1e-3)
+    }
+  })
+
+  it('任意有估值的行都满足 p25 < median < p75（真实金标准 46 行）', () => {
+    expect(rows).toHaveLength(46)
+
+    for (const row of rows) {
+      const value = valuateWeapon(listingFromGolden(row), model)
+      expect(value, `${row.name} #${row.id} 应当有估值`).not.toBeNull()
+      if (!value) continue
+
+      expect(value.p25, `${row.name} #${row.id} p25 < median`).toBeLessThan(value.median)
+      expect(value.median, `${row.name} #${row.id} median < p75`).toBeLessThan(value.p75)
+    }
+  })
+
+  it('区间两端按 price 规则完整显示，不缩写、不省略', () => {
+    for (const row of rows) {
+      const value = valuateWeapon(listingFromGolden(row), model)
+      if (!value) continue
+
+      const range = formatReferenceRange(value.p25, value.p75)
+      // 只有一个 en dash 分隔，两端都是带千位分隔符的完整整数。
+      expect(range).toMatch(/^\d{1,3}(,\d{3})* – \d{1,3}(,\d{3})*$/)
+
+      const [low, high] = range.split(' – ')
+      expect(low).toBe(formatReferencePrice(value.p25))
+      expect(high).toBe(formatReferencePrice(value.p75))
     }
   })
 
