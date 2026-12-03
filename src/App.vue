@@ -12,6 +12,7 @@ import { useCatalog } from './state/useCatalog'
 import { useFilterStates } from './state/useFilterStates'
 import { useNow } from './state/useNow'
 import { useSnapshot } from './state/useSnapshot'
+import { useValuationModel } from './state/useValuationModel'
 import { toast } from './ui/toast'
 import KeyGate from './components/KeyGate.vue'
 import ListingPage from './pages/ListingPage.vue'
@@ -31,6 +32,11 @@ const {
   ensure: ensureCatalog,
   rebuild: rebuildCatalog,
 } = useCatalog({ source: client })
+const {
+  model: valuationModel,
+  status: valuationStatus,
+  load: loadValuationModel,
+} = useValuationModel()
 
 const activeKind = ref<Kind>('Weapon')
 const { criteria, showExpired } = useFilterStates(activeKind)
@@ -66,6 +72,15 @@ watch(catalogReady, (ready) => {
   if (!ready || !key.value || !snapshot.value) return
   void ensureCatalog(key.value, snapshot.value.listings)
 })
+
+// 快照到达后后台异步加载估值模型，不阻塞列表首屏渲染。
+watch(
+  () => snapshot.value,
+  (snap) => {
+    if (snap) void loadValuationModel()
+  },
+  { immediate: true },
+)
 
 async function onSubmit(raw: string) {
   await save(raw)
@@ -164,6 +179,8 @@ async function onRebuildCatalog() {
         :catalog-missing="catalogMissing"
         :catalog-loading="catalogLoading"
         :catalog-error="catalogError"
+        :valuation-model="valuationModel"
+        :valuation-status="valuationStatus"
         v-model:criteria="criteria"
         v-model:show-expired="showExpired"
         :now="now"
