@@ -174,6 +174,88 @@ describe('匹配规则与缺失降级', () => {
   })
 })
 
+describe('严格缺失语义：批量结果不包含该 id', () => {
+  const known = model.effects[0].name
+  const cases: Array<[string, Listing]> = [
+    ['未覆盖型号', listing({ id: 9101, name: 'Not A Real Weapon' })],
+    ['damage 为 null', listing({ id: 9102, stats: { damage: null, accuracy: 55.78, armor: null } })],
+    ['accuracy 为 null', listing({ id: 9103, stats: { damage: 40.81, accuracy: null, armor: null } })],
+    ['第一条 bonus 未收录', listing({ id: 9104, bonuses: [{ type: 'Not An Effect', value: 10 }] })],
+    [
+      '第二条 bonus 未收录',
+      listing({
+        id: 9105,
+        bonuses: [
+          { type: known, value: 10 },
+          { type: 'Not An Effect', value: 10 },
+        ],
+      }),
+    ],
+    [
+      '第三条 bonus 未收录（即使前两条正常）',
+      listing({
+        id: 9106,
+        bonuses: [
+          { type: known, value: 10 },
+          { type: known, value: 20 },
+          { type: 'Not An Effect', value: 30 },
+        ],
+      }),
+    ],
+    [
+      '超过两条 bonus',
+      listing({
+        id: 9107,
+        bonuses: [
+          { type: known, value: 10 },
+          { type: known, value: 20 },
+          { type: known, value: 30 },
+        ],
+      }),
+    ],
+    [
+      '重复类型中后一条数值非有限数',
+      listing({
+        id: 9108,
+        bonuses: [
+          { type: known, value: 10 },
+          { type: known, value: Number.NaN },
+        ],
+      }),
+    ],
+    [
+      '重复的未收录类型',
+      listing({
+        id: 9109,
+        bonuses: [
+          { type: 'Not An Effect', value: 10 },
+          { type: 'Not An Effect', value: 20 },
+        ],
+      }),
+    ],
+    ['护甲条目', listing({ id: 9110, kind: 'Armor' })],
+  ]
+
+  for (const [label, item] of cases) {
+    it(`${label} → 单条与批量均无估值`, () => {
+      expect(valuateWeapon(item, model), label).toBeNull()
+      const batch = valuateListings([item], model)
+      expect(batch.has(item.id), label).toBe(false)
+      expect(batch.size, label).toBe(0)
+    })
+  }
+
+  it('混合列表只保留可估值条目，其余 id 全部缺席', () => {
+    const good = listing({ id: 9200 })
+    const bad = listing({ id: 9201, name: 'Not A Real Weapon' })
+    const batch = valuateListings([good, bad], model)
+
+    expect(batch.has(good.id)).toBe(true)
+    expect(batch.has(bad.id)).toBe(false)
+    expect(batch.size).toBe(1)
+  })
+})
+
 describe('主特效判定', () => {
   it('次特效档位高于主特效时，仍由高档特效主导（与源模型一致）', () => {
     const RANK: Record<string, number> = { Yellow: 1, Orange: 2, Red: 3 }
