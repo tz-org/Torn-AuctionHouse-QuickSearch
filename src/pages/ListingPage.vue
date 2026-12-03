@@ -6,8 +6,10 @@ import { applyCatalog, type Catalog } from '../domain/catalog'
 import { candidateBonusTypes, candidateNames } from '../domain/candidates'
 import { emptyCriteria, matches } from '../domain/filter'
 import {
+  formatModelBaseline,
   formatPrice,
   formatQuality,
+  formatReferencePrice,
   formatStat,
   formatTimeLeft,
   profileUrl,
@@ -15,6 +17,7 @@ import {
 } from '../domain/format'
 import { isExpired, jumpTargetsOf, sortByEndTime } from '../domain/jump'
 import { listingsOfKind } from '../domain/kind'
+import { valuateListings, type ValuationModel, type ValuationStatus, type WeaponValuation } from '../domain/valuation'
 import type { FilterCriteria, Kind, Listing, Snapshot } from '../domain/types'
 import FilterPanel from '../components/FilterPanel.vue'
 import UiSwitch from '../ui/UiSwitch.vue'
@@ -36,6 +39,9 @@ const props = defineProps<{
   showExpired: boolean
   /** 真实时钟（unix 秒），父级每秒推进。 */
   now: number
+  /** 武器参考价模型；未加载 / 加载失败时为 null。 */
+  valuationModel: ValuationModel | null
+  valuationStatus: ValuationStatus
 }>()
 
 const emit = defineEmits<{
@@ -68,6 +74,21 @@ const kindListings = computed(() => listingsOfKind(joined.value, props.kind))
 
 /** 已结束条目默认不显示；倒计时走到 0 时它会自动从列表消失。 */
 const live = computed(() => kindListings.value.filter((listing) => !isExpired(listing, props.now)))
+
+/**
+ * 参考价只为未结束的武器计算，且只在模型就绪时；不参与筛选、命中数与跳转。
+ * 未就绪 / 失败 / 未覆盖型号都不会出现在映射里，渲染时统一退回 `—`。
+ */
+const valuations = computed<Map<number, WeaponValuation>>(() =>
+  props.valuationModel && props.valuationStatus === 'ready'
+    ? valuateListings(live.value, props.valuationModel)
+    : new Map<number, WeaponValuation>(),
+)
+
+/** 模型基线日期；仅在模型就绪后存在，用于列头标注。 */
+const valuationBaseline = computed(() =>
+  props.valuationModel && props.valuationStatus === 'ready' ? formatModelBaseline(props.valuationModel.baseline) : null,
+)
 
 /** 命中筛选的全部条目（含已结束）：只跑一次 matches，其余集合都由它派生。 */
 const matchedAll = computed(() => kindListings.value.filter((listing) => matches(listing, criteria.value)))
@@ -104,6 +125,12 @@ const catalogErrorMessage = computed(() => (props.catalogError ? API_ERROR_MESSA
 
 function isSoon(listing: Listing) {
   return listing.endTime > props.now && listing.endTime - props.now < 900
+}
+
+/** 参考价中位值；没有估值时统一显示 `—`。 */
+function referencePriceOf(listing: Listing): string {
+  const value = valuations.value.get(listing.id)
+  return value ? formatReferencePrice(value.median) : '—'
 }
 
 /** 点整行跳到游戏内分页；行内的链接与按钮自己处理点击，不触发整行跳转。 */
@@ -160,6 +187,14 @@ function clearFilters() {
         <span class="c-rarity">rarity</span>
         <span class="c-bonuses">bonuses</span>
         <span class="c-quality">quality</span>
+        <span
+          v-if="!isArmor"
+          class="c-refprice"
+          :title="valuationBaseline ? `模型基线 ${valuationBaseline} · 仅覆盖模型收录的武器型号` : '参考价模型加载中或不可用'"
+        >
+          参考价
+          <i v-if="valuationBaseline" class="ref-baseline num">· {{ valuationBaseline }}</i>
+        </span>
         <span class="c-price">price</span>
         <span class="c-bids">bids</span>
         <span class="c-time">剩余</span>
@@ -201,6 +236,9 @@ function clearFilters() {
           <span v-else class="muted">无</span>
         </span>
         <span class="c-quality num">{{ formatQuality(listing.quality) }}</span>
+        <span v-if="!isArmor" class="c-refprice num" :class="{ 'is-missing': !valuations.get(listing.id) }">
+          {{ referencePriceOf(listing) }}
+        </span>
         <span class="c-price num">{{ formatPrice(listing.price) }}</span>
         <span class="c-bids num">{{ listing.bids }}</span>
         <span class="c-time">
@@ -333,7 +371,7 @@ function clearFilters() {
 /* ---------- 表格 ---------- */
 
 .table-wrap {
-  --cols: 78px minmax(184px, 1.2fr) 86px 60px 66px 104px minmax(150px, 1fr) 78px 120px 44px 106px 92px minmax(152px, 1fr);
+  --cols: 78px minmax(184px, 1.2fr) 86px 60px 66px 104px minmax(150px, 1fr) 78px 132px 120px 44px 106px 92px minmax(152px, 1fr);
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
@@ -352,6 +390,12 @@ function clearFilters() {
   display: grid;
   grid-template-columns: var(--cols);
   align-items: center;
+  min-width: 1452px;
+}
+
+/* 护甲列结构固定，不因武器新增参考价列而变宽。 */
+.table-wrap.is-armor .thead,
+.table-wrap.is-armor .trow {
   min-width: 1310px;
 }
 
@@ -373,10 +417,18 @@ function clearFilters() {
 
 .thead .c-quality,
 .thead .c-price,
+.thead .c-refprice,
 .thead .c-bids,
 .thead .c-time,
 .thead .c-combat {
   text-align: right;
+}
+
+.ref-baseline {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-3);
 }
 
 .trow {
@@ -484,6 +536,16 @@ function clearFilters() {
 .c-price {
   color: var(--text);
   font-weight: 600;
+}
+
+.c-refprice {
+  text-align: right;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.c-refprice.is-missing {
+  color: var(--text-3);
 }
 
 .c-bids {

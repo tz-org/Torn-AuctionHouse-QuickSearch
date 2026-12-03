@@ -1,9 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { emptyCriteria, matches } from './filter'
+import { jumpTargetsOf, sortByEndTime } from './jump'
 import type { Listing } from './types'
 import { valuateListings, valuateWeapon, type ValuationModel } from './valuation'
 import golden from './__fixtures__/valuation-golden.json'
+import fixtureRaw from './__fixtures__/listings.json'
 
 /** 金标准夹具：源模型 Python 实现对 46 条真实挂单的输出。 */
 interface GoldenRow {
@@ -219,5 +222,41 @@ describe('边界与纯函数性', () => {
   it('同一输入重复调用结果完全相同', () => {
     const input = listing()
     expect(valuateWeapon(input, model)).toEqual(valuateWeapon(input, model))
+  })
+})
+
+describe('回归：估值不改变筛选与跳转', () => {
+  it('真实 60 条 fixture 在加入估值前后，matches 与 jumpTargetsOf 输出一致', () => {
+    const listings = (fixtureRaw as unknown as { listings: Listing[] }).listings
+    const now = (fixtureRaw as unknown as { source: { snapshotAt: number } }).source.snapshotAt
+
+    const variants = [emptyCriteria()]
+    const filtered = emptyCriteria()
+    filtered.rarities = ['yellow']
+    filtered.qualityMin = 100
+    variants.push(filtered)
+
+    const idsBefore = variants.map((criteria) =>
+      sortByEndTime(listings.filter((item) => matches(item, criteria))).map((item) => item.id),
+    )
+    const jumpBefore = [...jumpTargetsOf(listings, now)]
+      .sort(([a], [b]) => a - b)
+      .map(([id, target]) => `${id}:${target.page}:${target.startOffset}:${target.url}`)
+
+    const snapshot = JSON.parse(JSON.stringify(listings)) as Listing[]
+    const valuations = valuateListings(listings, model)
+    expect(valuations.size).toBeGreaterThan(0)
+
+    const idsAfter = variants.map((criteria) =>
+      sortByEndTime(listings.filter((item) => matches(item, criteria))).map((item) => item.id),
+    )
+    const jumpAfter = [...jumpTargetsOf(listings, now)]
+      .sort(([a], [b]) => a - b)
+      .map(([id, target]) => `${id}:${target.page}:${target.startOffset}:${target.url}`)
+
+    expect(idsAfter).toEqual(idsBefore)
+    expect(jumpAfter).toEqual(jumpBefore)
+    // 纯函数：估值不修改输入条目。
+    expect(listings).toEqual(snapshot)
   })
 })
