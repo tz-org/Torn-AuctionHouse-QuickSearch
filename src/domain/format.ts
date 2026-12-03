@@ -70,3 +70,38 @@ export function rarityLabel(rarity: Rarity): string {
 export function profileUrl(playerId: number): string {
   return `https://www.torn.com/profiles.php?XID=${playerId}`
 }
+
+/** 参考价中位值：四舍五入到整数，带千位分隔符，不缩写。 */
+export function formatReferencePrice(value: number): string {
+  return formatPrice(Math.round(value))
+}
+
+/** 参考价区间：两端都是完整千位分隔数字，中间用 en dash。 */
+export function formatReferenceRange(p25: number, p75: number): string {
+  return `${formatReferencePrice(p25)} – ${formatReferencePrice(p75)}`
+}
+
+/** 面板分位：一位小数、去尾零，带 P 前缀。 */
+export function formatPanelPercentile(percentile: number): string {
+  const pct = (percentile * 100).toFixed(1).replace(/\.0$/, '')
+  return `P${pct}`
+}
+
+/** 标准口径 TTK：两位小数，恒定保留两位。 */
+export function formatTtk(ttk: number): string {
+  return ttk.toFixed(2)
+}
+
+/** TTK 降幅：一位小数、去尾零；负号用 U+2212，零不带符号。 */
+export function formatTtkDelta(delta: number): string {
+  const pct = Math.round(delta * 100 * 10) / 10
+  if (pct === 0) return '0%'
+  const sign = pct > 0 ? '+' : '−'
+  const magnitude = Math.abs(pct).toFixed(1).replace(/\.0$/, '')
+  return `${sign}${magnitude}%`
+}
+
+/** 模型基线：原样返回日期，前缀由调用处决定。 */
+export function formatModelBaseline(baseline: string): string {
+  return baseline
+}

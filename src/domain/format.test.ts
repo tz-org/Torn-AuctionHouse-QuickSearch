@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import {
   formatDuration,
+  formatModelBaseline,
+  formatPanelPercentile,
   formatPrice,
   formatQuality,
+  formatReferencePrice,
+  formatReferenceRange,
   formatSnapshotAge,
   formatStat,
   formatTimeLeft,
   formatTimeOfDay,
+  formatTtk,
+  formatTtkDelta,
   profileUrl,
   rarityLabel,
 } from './format'
@@ -104,5 +110,46 @@ describe('页头短时刻展示', () => {
   it('只显示 时:分', () => {
     const ts = Math.floor(new Date(2026, 10, 30, 4, 12).getTime() / 1000)
     expect(formatTimeOfDay(ts)).toBe('04:12')
+  })
+})
+
+describe('参考价展示', () => {
+  it('中位值四舍五入到整数，带千位分隔符，不缩写', () => {
+    expect(formatReferencePrice(151_367_581.4)).toBe('151,367,581')
+    expect(formatReferencePrice(151_367_581.6)).toBe('151,367,582')
+    expect(formatReferencePrice(999)).toBe('999')
+  })
+
+  it('区间两端都是完整数字，用 en dash 连接', () => {
+    expect(formatReferenceRange(137_207_919, 165_017_803)).toBe('137,207,919 – 165,017,803')
+  })
+})
+
+describe('强度展示', () => {
+  it('面板分位保留一位小数，去掉尾零', () => {
+    expect(formatPanelPercentile(0.973)).toBe('P97.3')
+    expect(formatPanelPercentile(0.29)).toBe('P29')
+    expect(formatPanelPercentile(0.294)).toBe('P29.4')
+    expect(formatPanelPercentile(0)).toBe('P0')
+    expect(formatPanelPercentile(1)).toBe('P100')
+  })
+
+  it('标准口径 TTK 保留两位小数', () => {
+    expect(formatTtk(38.126)).toBe('38.13')
+    expect(formatTtk(38)).toBe('38.00')
+  })
+
+  it('TTK 降幅：负值用 U+2212，一位小数去尾零', () => {
+    expect(formatTtkDelta(-0.32)).toBe('−32%')
+    expect(formatTtkDelta(-0.325)).toBe('−32.5%')
+    expect(formatTtkDelta(0.05)).toBe('+5%')
+    expect(formatTtkDelta(0)).toBe('0%')
+    expect(formatTtkDelta(-0.0004)).toBe('0%')
+  })
+})
+
+describe('模型基线', () => {
+  it('原样返回基线日期', () => {
+    expect(formatModelBaseline('2026-11-18')).toBe('2026-11-18')
   })
 })

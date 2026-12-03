@@ -1,0 +1,223 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import type { Listing } from './types'
+import { valuateListings, valuateWeapon, type ValuationModel } from './valuation'
+import golden from './__fixtures__/valuation-golden.json'
+
+/** 金标准夹具：源模型 Python 实现对 46 条真实挂单的输出。 */
+interface GoldenRow {
+  id: number
+  name: string
+  dmg: number
+  acc: number
+  e1: string
+  b1: number
+  e2: string
+  b2: number
+  q: number
+  ask: number
+  median: number
+  p25: number
+  p75: number
+  pctl: number
+  ttk: number
+  ttk_base: number
+  u: number
+}
+
+const rows = golden as unknown as GoldenRow[]
+const DATA_DIR = fileURLToPath(new URL('../../public/data/', import.meta.url))
+
+/** 从提交的 manifest → 资产读取模型；资产缺失时测试必须失败，不许 skip。 */
+function loadModel(): ValuationModel {
+  const manifest = JSON.parse(readFileSync(`${DATA_DIR}valuation-manifest.json`, 'utf8')) as {
+    schema: number
+    file: string
+  }
+  expect(manifest.schema).toBe(1)
+  return JSON.parse(readFileSync(`${DATA_DIR}${manifest.file}`, 'utf8')) as ValuationModel
+}
+
+const model = loadModel()
+
+function listing(overrides: Partial<Listing> = {}): Listing {
+  return {
+    id: 596725,
+    itemId: 8,
+    uid: 22129088572,
+    name: 'Axe',
+    kind: 'Weapon',
+    subType: 'Clubbing',
+    slot: 'Melee',
+    rarity: 'yellow',
+    bonuses: [{ type: 'Plunder', value: 22 }],
+    quality: 105.92,
+    stats: { damage: 40.81, accuracy: 55.78, armor: null },
+    price: 126000002,
+    bids: 8,
+    seller: { id: 4492509, name: 'PrimeLucifer' },
+    buyer: { id: 1821105, name: 'pawl' },
+    endTime: 1795939123,
+    ...overrides,
+  }
+}
+
+/** 把金标准行还原成一条挂单；只填估值会读取的字段。 */
+function listingFromGolden(row: GoldenRow): Listing {
+  const bonuses = []
+  if (row.e1) bonuses.push({ type: row.e1, value: row.b1 })
+  if (row.e2) bonuses.push({ type: row.e2, value: row.b2 })
+  return listing({
+    id: row.id,
+    name: row.name,
+    rarity: null,
+    bonuses,
+    quality: row.q,
+    stats: { damage: row.dmg, accuracy: row.acc, armor: null },
+    price: row.ask,
+    bids: 0,
+    buyer: null,
+  })
+}
+
+describe('跨语言一致性：金标准', () => {
+  it('46 条真实挂单的中位价、区间与 TTK 复现 Python 实现', () => {
+    expect(rows).toHaveLength(46)
+
+    for (const row of rows) {
+      const value = valuateWeapon(listingFromGolden(row), model)
+      expect(value, `${row.name} #${row.id} 应当有估值`).not.toBeNull()
+      if (!value) continue
+
+      expect(Math.abs(value.median - row.median) / row.median, `${row.name} median`).toBeLessThan(1e-6)
+      expect(Math.abs(value.p25 - row.p25) / row.p25, `${row.name} p25`).toBeLessThan(1e-6)
+      expect(Math.abs(value.p75 - row.p75) / row.p75, `${row.name} p75`).toBeLessThan(1e-6)
+      expect(Math.abs(value.ttk - row.ttk), `${row.name} ttk`).toBeLessThan(1e-3)
+      expect(Math.abs(value.panelPercentile - row.pctl), `${row.name} pctl`).toBeLessThan(1e-3)
+    }
+  })
+
+  it('valuateListings 只返回有估值的条目，且与逐条调用一致', () => {
+    const listings = rows.map(listingFromGolden)
+    const batch = valuateListings(listings, model)
+
+    expect(batch.size).toBe(listings.length)
+    for (const item of listings) {
+      const single = valuateWeapon(item, model)
+      expect(single).not.toBeNull()
+      expect(batch.get(item.id)).toEqual(single)
+    }
+  })
+})
+
+describe('匹配规则与缺失降级', () => {
+  it('未覆盖的型号 → 无估值（name 精确匹配，大小写敏感）', () => {
+    expect(valuateWeapon(listing({ name: 'Axe' }), model)).not.toBeNull()
+    expect(valuateWeapon(listing({ name: 'axe' }), model)).toBeNull()
+    expect(valuateWeapon(listing({ name: 'Axe ' }), model)).toBeNull()
+    expect(valuateWeapon(listing({ name: 'Not A Real Weapon' }), model)).toBeNull()
+  })
+
+  it('含未收录 bonus 类型 → 整条无估值', () => {
+    const known = model.effects[0].name
+    expect(valuateWeapon(listing({ bonuses: [{ type: known, value: 60 }] }), model)).not.toBeNull()
+    expect(
+      valuateWeapon(
+        listing({
+          bonuses: [
+            { type: known, value: 60 },
+            { type: 'Definitely Not An Effect', value: 60 },
+          ],
+        }),
+        model,
+      ),
+    ).toBeNull()
+  })
+
+  it('零 bonus → 有估值，TTK 降幅为 0', () => {
+    const value = valuateWeapon(listing({ bonuses: [] }), model)
+    expect(value).not.toBeNull()
+    if (!value) return
+    expect(value.ttk).toBeGreaterThan(0)
+    expect(Math.abs(value.ttkDelta)).toBeLessThan(1e-12)
+  })
+
+  it('damage 或 accuracy 为 null → 无估值', () => {
+    expect(valuateWeapon(listing({ stats: { damage: null, accuracy: 55.78, armor: null } }), model)).toBeNull()
+    expect(valuateWeapon(listing({ stats: { damage: 40.81, accuracy: null, armor: null } }), model)).toBeNull()
+  })
+
+  it('护甲与超过两条 bonus 的条目 → 无估值', () => {
+    expect(valuateWeapon(listing({ kind: 'Armor' }), model)).toBeNull()
+    expect(
+      valuateWeapon(
+        listing({
+          bonuses: [
+            { type: 'Quicken', value: 10 },
+            { type: 'Powerful', value: 10 },
+            { type: 'Plunder', value: 10 },
+          ],
+        }),
+        model,
+      ),
+    ).toBeNull()
+  })
+
+  it('bonus 数值非有限数 → 无估值', () => {
+    const known = model.effects[0].name
+    expect(valuateWeapon(listing({ bonuses: [{ type: known, value: Number.NaN }] }), model)).toBeNull()
+    expect(valuateWeapon(listing({ bonuses: [{ type: known, value: Number.POSITIVE_INFINITY }] }), model)).toBeNull()
+  })
+})
+
+describe('主特效判定', () => {
+  it('次特效档位高于主特效时，仍由高档特效主导（与源模型一致）', () => {
+    const RANK: Record<string, number> = { Yellow: 1, Orange: 2, Red: 3 }
+
+    // 从金标准里挑一条「两条 bonus 且第二条档位更高」的真实样本，
+    // 档位由源模型区间给出，期望值仍是 Python 输出。
+    const effects = new Map(model.effects.map((effect) => [effect.name, effect]))
+    const higherSecond = rows.find((row) => {
+      if (!row.e2) return false
+      const first = effects.get(row.e1)
+      const second = effects.get(row.e2)
+      if (!first?.tiers || !second?.tiers) return false
+      const rankOf = (name: string, value: number) => {
+        const tiers = effects.get(name)?.tiers
+        if (!tiers) return 0
+        if (tiers.red[0] <= value && value <= tiers.red[1]) return RANK.Red
+        if (tiers.orange[0] <= value && value <= tiers.orange[1]) return RANK.Orange
+        return RANK.Yellow
+      }
+      return rankOf(row.e2, row.b2) > rankOf(row.e1, row.b1)
+    })
+
+    expect(higherSecond, '金标准里应存在次特效档位更高的样本').toBeDefined()
+    if (!higherSecond) return
+
+    const value = valuateWeapon(listingFromGolden(higherSecond), model)
+    expect(value).not.toBeNull()
+    if (!value) return
+    expect(Math.abs(value.median - higherSecond.median) / higherSecond.median).toBeLessThan(1e-6)
+  })
+})
+
+describe('边界与纯函数性', () => {
+  it('面板值落在分位表之外 → 夹取到 [0, 1]，不抛错', () => {
+    const name = model.models[0].name
+    const high = valuateWeapon(listing({ name, stats: { damage: 1e9, accuracy: 1e9, armor: null } }), model)
+    const low = valuateWeapon(listing({ name, stats: { damage: -1e9, accuracy: -1e9, armor: null } }), model)
+
+    expect(high).not.toBeNull()
+    expect(low).not.toBeNull()
+    if (!high || !low) return
+    expect(high.panelPercentile).toBe(1)
+    expect(low.panelPercentile).toBe(0)
+  })
+
+  it('同一输入重复调用结果完全相同', () => {
+    const input = listing()
+    expect(valuateWeapon(input, model)).toEqual(valuateWeapon(input, model))
+  })
+})
