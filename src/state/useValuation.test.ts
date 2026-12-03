@@ -78,7 +78,7 @@ describe('估值模型状态：失败降级', () => {
     expect(load).toHaveBeenCalledTimes(1)
   })
 
-  it('失败后不会自动重试；显式再次 load 才重试', async () => {
+  it('失败后再次 load 不再请求，也不会回到 loading', async () => {
     const load = vi.fn(async () => {
       throw new Error('boom')
     })
@@ -86,8 +86,13 @@ describe('估值模型状态：失败降级', () => {
 
     await state.load()
     expect(load).toHaveBeenCalledTimes(1)
+    expect(state.status.value).toBe('error')
 
     await state.load()
-    expect(load).toHaveBeenCalledTimes(2)
+    await state.load()
+
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(state.status.value).toBe('error')
+    expect(state.model.value).toBeNull()
   })
 })

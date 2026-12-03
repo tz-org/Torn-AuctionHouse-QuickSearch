@@ -252,9 +252,18 @@ function clearFilters() {
           <span v-else class="muted">无</span>
         </span>
         <span class="c-quality num">{{ formatQuality(listing.quality) }}</span>
-        <span v-if="!isArmor" class="c-refprice num" :class="{ 'is-missing': !valuationOf(listing) }">
-          <span class="ref-main">{{ referencePriceOf(listing) }}</span>
-          <span v-if="referenceRangeOf(listing)" class="ref-sub">{{ referenceRangeOf(listing) }}</span>
+        <span
+          v-if="!isArmor"
+          class="c-refprice num"
+          :class="{ 'is-missing': valuationStatus !== 'loading' && !valuationOf(listing) }"
+        >
+          <span v-if="valuationStatus === 'loading'" class="ref-skeleton" aria-hidden="true">
+            <i /><i />
+          </span>
+          <template v-else>
+            <span class="ref-main">{{ referencePriceOf(listing) }}</span>
+            <span v-if="referenceRangeOf(listing)" class="ref-sub">{{ referenceRangeOf(listing) }}</span>
+          </template>
         </span>
         <span class="c-price num">{{ formatPrice(listing.price) }}</span>
         <span class="c-bids num">{{ listing.bids }}</span>
@@ -606,6 +615,47 @@ function clearFilters() {
 
 .c-refprice.is-missing .ref-main {
   font-weight: 400;
+}
+
+/* 模型加载中的骨架：占住与真实数值相同的两行高度，避免列结构抖动。 */
+.ref-skeleton {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  width: 100%;
+  vertical-align: middle;
+}
+
+.ref-skeleton i {
+  display: block;
+  width: 76%;
+  height: 9px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--surface-3) 25%, var(--line-soft) 37%, var(--surface-3) 63%);
+  background-size: 400% 100%;
+  animation: ref-shimmer 1.4s ease infinite;
+}
+
+.ref-skeleton i:last-child {
+  width: 56%;
+  height: 7px;
+  opacity: 0.75;
+}
+
+@keyframes ref-shimmer {
+  from {
+    background-position: 100% 50%;
+  }
+  to {
+    background-position: 0 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ref-skeleton i {
+    animation: none;
+  }
 }
 
 .c-bids {
