@@ -224,19 +224,26 @@ describe('边界与纯函数性', () => {
     expect(valuateWeapon(input, model)).toEqual(valuateWeapon(input, model))
   })
 
-  it('特效档位表缺失某一档时按已有档位判定，不抛错', () => {
-    const effect = model.effects.find((item) => item.name === 'Backstab')
-    expect(effect).toBeDefined()
-    if (!effect) return
+  it('缺 red 档的特效收到区间外数值时回退到已有档位，不抛错', () => {
+    // 真实资产里存在只有 yellow / orange 的特效（如 Backstab）；数值落在所有档位之外时
+    // 必须只遍历实际存在的档位，不能假定 red 一定存在。
+    const effect = model.effects.find(
+      (item) => item.tiers && !item.tiers.red && (item.tiers.orange || item.tiers.yellow),
+    )
+    expect(effect, '资产里应存在缺 red 档的特效').toBeDefined()
+    if (!effect?.tiers) return
 
-    const patched: ValuationModel = {
-      ...model,
-      effects: model.effects.map((item) =>
-        item.name === 'Backstab' ? { ...item, tiers: { orange: [10, 20], yellow: [1, 9] } as typeof item.tiers } : item,
-      ),
+    const ranges = [effect.tiers.orange, effect.tiers.yellow].filter(
+      (range): range is readonly [number, number] => Array.isArray(range),
+    )
+    const low = Math.max(1, Math.min(...ranges.map((range) => range[0])) - 10)
+    const high = Math.max(...ranges.map((range) => range[1])) + 10
+
+    for (const value of [low, high]) {
+      const input = listing({ bonuses: [{ type: effect.name, value }] })
+      expect(() => valuateWeapon(input, model)).not.toThrow()
+      expect(valuateWeapon(input, model)).not.toBeNull()
     }
-    expect(() => valuateWeapon(listing({ bonuses: [{ type: 'Backstab', value: 40 }] }), patched)).not.toThrow()
-    expect(valuateWeapon(listing({ bonuses: [{ type: 'Backstab', value: 40 }] }), patched)).not.toBeNull()
   })
 })
 
