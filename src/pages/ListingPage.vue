@@ -10,6 +10,7 @@ import {
   formatPrice,
   formatQuality,
   formatReferencePrice,
+  formatReferenceRange,
   formatStat,
   formatTimeLeft,
   profileUrl,
@@ -90,6 +91,13 @@ const valuationBaseline = computed(() =>
   props.valuationModel && props.valuationStatus === 'ready' ? formatModelBaseline(props.valuationModel.baseline) : null,
 )
 
+/** 列头覆盖范围说明：可见短句在列头，完整口径放 title。 */
+const refCoverageTitle = computed(
+  () =>
+    `参考价${valuationBaseline.value ? `基于 ${valuationBaseline.value} 的模型基线` : '模型'}；仅覆盖模型收录的武器型号。` +
+    '任一 bonus 类型未收录或 damage / accuracy 缺失时整行为 —。',
+)
+
 /** 命中筛选的全部条目（含已结束）：只跑一次 matches，其余集合都由它派生。 */
 const matchedAll = computed(() => kindListings.value.filter((listing) => matches(listing, criteria.value)))
 
@@ -127,10 +135,21 @@ function isSoon(listing: Listing) {
   return listing.endTime > props.now && listing.endTime - props.now < 900
 }
 
-/** 参考价中位值；没有估值时统一显示 `—`。 */
+/** 该条目的估值；没有估值（未覆盖 / 未就绪 / 已结束）时返回 undefined。 */
+function valuationOf(listing: Listing): WeaponValuation | undefined {
+  return valuations.value.get(listing.id)
+}
+
+/** 参考价主行：中位值；没有估值时统一显示单个 `—`。 */
 function referencePriceOf(listing: Listing): string {
-  const value = valuations.value.get(listing.id)
+  const value = valuationOf(listing)
   return value ? formatReferencePrice(value.median) : '—'
+}
+
+/** 参考价副行：P25–P75 两个完整数字；没有估值时返回 null，模板不渲染副行。 */
+function referenceRangeOf(listing: Listing): string | null {
+  const value = valuationOf(listing)
+  return value ? formatReferenceRange(value.p25, value.p75) : null
 }
 
 /** 点整行跳到游戏内分页；行内的链接与按钮自己处理点击，不触发整行跳转。 */
@@ -187,13 +206,10 @@ function clearFilters() {
         <span class="c-rarity">rarity</span>
         <span class="c-bonuses">bonuses</span>
         <span class="c-quality">quality</span>
-        <span
-          v-if="!isArmor"
-          class="c-refprice"
-          :title="valuationBaseline ? `模型基线 ${valuationBaseline} · 仅覆盖模型收录的武器型号` : '参考价模型加载中或不可用'"
-        >
-          参考价
-          <i v-if="valuationBaseline" class="ref-baseline num">· {{ valuationBaseline }}</i>
+        <span v-if="!isArmor" class="c-refprice c-refprice-head" :title="refCoverageTitle">
+          <span class="ref-head-main">参考价</span>
+          <span v-if="valuationBaseline" class="ref-baseline num">模型基线 {{ valuationBaseline }}</span>
+          <span class="ref-coverage">仅覆盖模型收录的武器型号</span>
         </span>
         <span class="c-price">price</span>
         <span class="c-bids">bids</span>
@@ -236,8 +252,9 @@ function clearFilters() {
           <span v-else class="muted">无</span>
         </span>
         <span class="c-quality num">{{ formatQuality(listing.quality) }}</span>
-        <span v-if="!isArmor" class="c-refprice num" :class="{ 'is-missing': !valuations.get(listing.id) }">
-          {{ referencePriceOf(listing) }}
+        <span v-if="!isArmor" class="c-refprice num" :class="{ 'is-missing': !valuationOf(listing) }">
+          <span class="ref-main">{{ referencePriceOf(listing) }}</span>
+          <span v-if="referenceRangeOf(listing)" class="ref-sub">{{ referenceRangeOf(listing) }}</span>
         </span>
         <span class="c-price num">{{ formatPrice(listing.price) }}</span>
         <span class="c-bids num">{{ listing.bids }}</span>
@@ -371,7 +388,7 @@ function clearFilters() {
 /* ---------- 表格 ---------- */
 
 .table-wrap {
-  --cols: 78px minmax(184px, 1.2fr) 86px 60px 66px 104px minmax(150px, 1fr) 78px 132px 120px 44px 106px 92px minmax(152px, 1fr);
+  --cols: 78px minmax(184px, 1.2fr) 86px 60px 66px 104px minmax(150px, 1fr) 78px 240px 120px 44px 106px 92px minmax(152px, 1fr);
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
@@ -390,7 +407,7 @@ function clearFilters() {
   display: grid;
   grid-template-columns: var(--cols);
   align-items: center;
-  min-width: 1452px;
+  min-width: 1560px;
 }
 
 /* 护甲列结构固定，不因武器新增参考价列而变宽。 */
@@ -403,7 +420,7 @@ function clearFilters() {
   position: sticky;
   top: 0;
   z-index: 3;
-  height: 34px;
+  min-height: 34px;
   border-bottom: 1px solid var(--line);
   background: var(--surface);
   color: var(--text-3);
@@ -424,11 +441,31 @@ function clearFilters() {
   text-align: right;
 }
 
+/* 列头：显示模型基线日期 + 覆盖范围短句；变高可接受，护甲页无此单元格。 */
+.thead .c-refprice-head {
+  align-items: flex-end;
+  gap: 1px;
+  padding: 6px 10px;
+  line-height: 1.3;
+  white-space: normal;
+}
+
+.ref-head-main {
+  color: var(--text-2);
+}
+
 .ref-baseline {
   font-style: normal;
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+.ref-coverage {
   font-size: 10px;
   font-weight: 400;
   color: var(--text-3);
+  white-space: nowrap;
 }
 
 .trow {
@@ -538,14 +575,37 @@ function clearFilters() {
   font-weight: 600;
 }
 
+/* 参考价单元格：主行中位值 + 副行 P25–P75，两行都完整可见（列宽 240px）。 */
 .c-refprice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1.3;
   text-align: right;
   font-size: 12.5px;
   color: var(--text-2);
 }
 
+.c-refprice .ref-main {
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.c-refprice .ref-sub {
+  font-size: 11px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
 .c-refprice.is-missing {
   color: var(--text-3);
+}
+
+.c-refprice.is-missing .ref-main {
+  font-weight: 400;
 }
 
 .c-bids {
