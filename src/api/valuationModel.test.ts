@@ -285,6 +285,12 @@ describe('估值模型加载：整份拒绝', () => {
     await reject(
       broken((asset) => {
         const model = (asset.models as Array<Record<string, unknown>>)[0]
+        model.dmP = []
+      }),
+    )
+    await reject(
+      broken((asset) => {
+        const model = (asset.models as Array<Record<string, unknown>>)[0]
         model.acP = [[55]]
       }),
     )

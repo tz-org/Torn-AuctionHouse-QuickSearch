@@ -47,6 +47,12 @@ function requirePairTable(value: unknown, label: string): void {
   if (!isPairTable(value)) throw new Error(`${label} 不是合法分位表`)
 }
 
+/** 型号的面板分位表必须非空：空表会让分位退化为 0.5，等于凭空造一个数字。 */
+function requireNonEmptyPairTable(value: unknown, label: string): void {
+  requirePairTable(value, label)
+  if ((value as unknown[]).length === 0) throw new Error(`${label} 为空，无法估值`)
+}
+
 function requireNumericFields(record: Record<string, unknown>, keys: readonly string[], label: string): void {
   for (const key of keys) {
     if (!isFiniteNumber(record[key])) throw new Error(`${label}.${key} 不是有限数`)
@@ -129,8 +135,8 @@ function parseModel(value: unknown): void {
   const model = requireRecord(value, 'models[]')
   if (!isNonEmptyString(model.name)) throw new Error('估值模型含无效型号')
   if (!isNonEmptyString(model.cat)) throw new Error(`型号 ${model.name} 缺少 cat`)
-  requirePairTable(model.dmP, `型号 ${model.name}.dmP`)
-  requirePairTable(model.acP, `型号 ${model.name}.acP`)
+  requireNonEmptyPairTable(model.dmP, `型号 ${model.name}.dmP`)
+  requireNonEmptyPairTable(model.acP, `型号 ${model.name}.acP`)
   requirePairTable(model.h, `型号 ${model.name}.h`)
   requireNumericFields(model, MODEL_NUMERIC_FIELDS, `型号 ${model.name}`)
   if ('ef' in model && model.ef !== undefined) requireNumberRecord(model.ef, `型号 ${model.name}.ef`)
