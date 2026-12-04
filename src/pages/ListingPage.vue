@@ -6,7 +6,6 @@ import { applyCatalog, type Catalog } from '../domain/catalog'
 import { candidateBonusTypes, candidateNames } from '../domain/candidates'
 import { emptyCriteria, matches } from '../domain/filter'
 import {
-  formatModelBaseline,
   formatPanelPercentile,
   formatPrice,
   formatQuality,
@@ -91,7 +90,7 @@ const valuations = computed<Map<number, WeaponValuation>>(() =>
 
 /** 模型基线日期；仅在模型就绪后存在，用于列头标注。 */
 const valuationBaseline = computed(() =>
-  props.valuationModel && props.valuationStatus === 'ready' ? formatModelBaseline(props.valuationModel.baseline) : null,
+  props.valuationModel && props.valuationStatus === 'ready' ? props.valuationModel.baseline : null,
 )
 
 /** 列头覆盖范围说明：可见短句在列头，完整口径放 title。 */
@@ -148,6 +147,11 @@ function isSoon(listing: Listing) {
 /** 该条目的估值；没有估值（未覆盖 / 未就绪 / 已结束）时返回 undefined。 */
 function valuationOf(listing: Listing): WeaponValuation | undefined {
   return valuations.value.get(listing.id)
+}
+
+/** 深水区标记：仅当模型判定为 Red + 双特效组时出现。 */
+function isDeepWater(listing: Listing): boolean {
+  return valuationOf(listing)?.deepWater === true
 }
 
 /** 参考价主行：中位值；没有估值时统一显示单个 `—`。 */
@@ -231,11 +235,12 @@ function clearFilters() {
         <span v-if="!isArmor" class="c-refprice c-refprice-head" :title="refCoverageTitle">
           <span class="ref-head-main">参考价</span>
           <span v-if="valuationBaseline" class="ref-baseline num">模型基线 {{ valuationBaseline }}</span>
-          <span class="ref-coverage">仅覆盖模型收录的武器型号</span>
+          <span class="ref-coverage">未覆盖或未收录 bonus 为 —</span>
         </span>
         <span v-if="!isArmor" class="c-strength c-strength-head" :title="strengthTitle">
-          <span class="strength-head-main">强度</span>
+          <span class="strength-head-main">强度（参考）</span>
           <span class="strength-unit">标准口径 TTK</span>
+          <span class="strength-assumption">双方 1B · HP 9,000 · Q50</span>
         </span>
         <span class="c-price">price</span>
         <span class="c-bids">bids</span>
@@ -287,7 +292,15 @@ function clearFilters() {
             <i /><i />
           </span>
           <template v-else>
-            <span class="ref-main">{{ referencePriceOf(listing) }}</span>
+            <span class="ref-main">
+              {{ referencePriceOf(listing)
+              }}<span
+                v-if="isDeepWater(listing)"
+                class="deep-water"
+                title="深水区：Red + 双特效组，参考价残差区间 0.61x–1.27x，实际成交可能明显偏离"
+                >⚠</span
+              ></span
+            >
             <span v-if="referenceRangeOf(listing)" class="ref-sub">{{ referenceRangeOf(listing) }}</span>
           </template>
         </span>
@@ -492,6 +505,8 @@ function clearFilters() {
 
 /* 列头：显示模型基线日期 + 覆盖范围短句；变高可接受，护甲页无此单元格。 */
 .thead .c-refprice-head {
+  display: flex;
+  flex-direction: column;
   align-items: flex-end;
   gap: 1px;
   padding: 6px 10px;
@@ -533,6 +548,13 @@ function clearFilters() {
 }
 
 .strength-unit {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.strength-assumption {
   font-size: 10px;
   font-weight: 400;
   color: var(--text-3);
@@ -646,8 +668,9 @@ function clearFilters() {
   font-weight: 600;
 }
 
-/* 参考价单元格：主行中位值 + 副行 P25–P75，两行都完整可见（列宽 240px）。 */
-.c-refprice {
+/* 参考价单元格：主行中位值 + 副行 P25–P75，两行都完整可见（列宽 240px）。
+   只作用于数据行，避免把表头字号一并放大。 */
+.trow .c-refprice {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -671,6 +694,16 @@ function clearFilters() {
   white-space: nowrap;
 }
 
+/* 深水区标记：克制、不换行，不改变主行两行结构。 */
+.deep-water {
+  margin-left: 3px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-3);
+  white-space: nowrap;
+  cursor: help;
+}
+
 .c-refprice.is-missing {
   color: var(--text-3);
 }
@@ -679,8 +712,9 @@ function clearFilters() {
   font-weight: 400;
 }
 
-/* 强度单元格：主行 面板分位 · TTK 降幅，副行 标准口径 TTK；列宽 168px。 */
-.c-strength {
+/* 强度单元格：主行 面板分位 · TTK 降幅，副行 标准口径 TTK；列宽 168px。
+   只作用于数据行，表头字号由 .thead 统一。 */
+.trow .c-strength {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
