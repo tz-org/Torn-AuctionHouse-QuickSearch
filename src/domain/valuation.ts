@@ -343,6 +343,9 @@ export function validateValuationModelPayload(raw: unknown): ModelValidationResu
   const effectsByName = new Map<string, EffectModelEntry>()
   for (const item of raw.effects) {
     if (!isValidEffectModel(item)) return { ok: false, reason: 'invalid-format' }
+    if (!Object.prototype.hasOwnProperty.call(raw.ttk.eff, item.name)) {
+      return { ok: false, reason: 'invalid-format' }
+    }
     effectsByName.set(item.name, item)
   }
 

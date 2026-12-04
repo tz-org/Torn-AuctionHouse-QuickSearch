@@ -92,7 +92,7 @@ const refPriceHeaderTitle = computed(() => {
 })
 
 const STRENGTH_HEADER_TITLE =
-  '强度（参考）：主行为面板分位 · TTK 降幅（相对本型号白板），副行为标准口径 TTK。标准口径假设：双方 1B 属性、基础 HP 9,000、全套 Marauder Q50、配件与子弹按固定规则。仅供参考，并非具体玩家的实际回合数。'
+  'TTK（参考）：主行为标准口径 TTK 与较同型号白板降幅，副行为同型号面板分位。标准口径假设：双方 1B 属性、基础 HP 9,000、全套 Marauder Q50、配件与子弹按固定规则。仅供参考，并非具体玩家的实际回合数。'
 
 /** 命中筛选的全部条目（含已结束）：只跑一次 matches，其余集合都由它派生。 */
 const matchedAll = computed(() => kindListings.value.filter((listing) => matches(listing, criteria.value)))

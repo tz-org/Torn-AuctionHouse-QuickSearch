@@ -44,8 +44,8 @@ try {
   cssCode = readFileSync(resolve(tmpOutDir, 'torn-auctionhouse-quicksearch.css'), 'utf8')
 }
 
-// 防止内联脚本中出现 </script> 提前闭合标签
-const safeScript = (code) => code.replace(/<\/script/gi, '<\\/script')
+// 防止内联脚本中出现 </script 或 <!-- 破坏 HTML 解析
+const safeScript = (code) => code.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--')
 
 const html = `<!doctype html>
 <html lang="zh-CN">
