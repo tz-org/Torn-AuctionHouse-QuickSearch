@@ -6,15 +6,21 @@ import { applyCatalog, type Catalog } from '../domain/catalog'
 import { candidateBonusTypes, candidateNames } from '../domain/candidates'
 import { emptyCriteria, matches } from '../domain/filter'
 import {
+  formatPanelPercentile,
   formatPrice,
   formatQuality,
+  formatReferencePrice,
+  formatReferenceRange,
   formatStat,
   formatTimeLeft,
+  formatTtk,
+  formatTtkDelta,
   profileUrl,
   rarityLabel,
 } from '../domain/format'
 import { isExpired, jumpTargetsOf, sortByEndTime } from '../domain/jump'
 import { listingsOfKind } from '../domain/kind'
+import { valuateListings, type ValuationModel, type ValuationStatus, type WeaponValuation } from '../domain/valuation'
 import type { FilterCriteria, Kind, Listing, Snapshot } from '../domain/types'
 import FilterPanel from '../components/FilterPanel.vue'
 import UiSwitch from '../ui/UiSwitch.vue'
@@ -36,6 +42,9 @@ const props = defineProps<{
   showExpired: boolean
   /** 真实时钟（unix 秒），父级每秒推进。 */
   now: number
+  /** 武器参考价模型；未加载 / 加载失败时为 null。 */
+  valuationModel: ValuationModel | null
+  valuationStatus: ValuationStatus
 }>()
 
 const emit = defineEmits<{
@@ -68,6 +77,35 @@ const kindListings = computed(() => listingsOfKind(joined.value, props.kind))
 
 /** 已结束条目默认不显示；倒计时走到 0 时它会自动从列表消失。 */
 const live = computed(() => kindListings.value.filter((listing) => !isExpired(listing, props.now)))
+
+/**
+ * 参考价只为未结束的武器计算，且只在模型就绪时；不参与筛选、命中数与跳转。
+ * 未就绪 / 失败 / 未覆盖型号都不会出现在映射里，渲染时统一退回 `—`。
+ */
+const valuations = computed<Map<number, WeaponValuation>>(() =>
+  props.valuationModel && props.valuationStatus === 'ready'
+    ? valuateListings(live.value, props.valuationModel)
+    : new Map<number, WeaponValuation>(),
+)
+
+/** 模型基线日期；仅在模型就绪后存在，用于列头标注。 */
+const valuationBaseline = computed(() =>
+  props.valuationModel && props.valuationStatus === 'ready' ? props.valuationModel.baseline : null,
+)
+
+/** 列头覆盖范围说明：可见短句在列头，完整口径放 title。 */
+const refCoverageTitle = computed(
+  () =>
+    `参考价${valuationBaseline.value ? `基于 ${valuationBaseline.value} 的模型基线` : '模型'}；仅覆盖模型收录的武器型号。` +
+    '任一 bonus 类型未收录或 damage / accuracy 缺失时整行为 —。',
+)
+
+/** 强度列头：可见 `标准口径 TTK` 标注一次，完整口径与降幅定义放 title。 */
+const strengthTitle = computed(
+  () =>
+    '标准口径 TTK：双方 1B 属性、基础 HP 9,000、全套 Marauder Q50 中位（配件与子弹按固定规则）。' +
+    '面板分位为 damage 与 accuracy 在同型号历史成交样本中的位置；TTK 降幅相对本型号白板（无 bonus）。',
+)
 
 /** 命中筛选的全部条目（含已结束）：只跑一次 matches，其余集合都由它派生。 */
 const matchedAll = computed(() => kindListings.value.filter((listing) => matches(listing, criteria.value)))
@@ -104,6 +142,40 @@ const catalogErrorMessage = computed(() => (props.catalogError ? API_ERROR_MESSA
 
 function isSoon(listing: Listing) {
   return listing.endTime > props.now && listing.endTime - props.now < 900
+}
+
+/** 该条目的估值；没有估值（未覆盖 / 未就绪 / 已结束）时返回 undefined。 */
+function valuationOf(listing: Listing): WeaponValuation | undefined {
+  return valuations.value.get(listing.id)
+}
+
+/** 深水区标记：仅当模型判定为 Red + 双特效组时出现。 */
+function isDeepWater(listing: Listing): boolean {
+  return valuationOf(listing)?.deepWater === true
+}
+
+/** 参考价主行：中位值；没有估值时统一显示单个 `—`。 */
+function referencePriceOf(listing: Listing): string {
+  const value = valuationOf(listing)
+  return value ? formatReferencePrice(value.median) : '—'
+}
+
+/** 参考价副行：P25–P75 两个完整数字；没有估值时返回 null，模板不渲染副行。 */
+function referenceRangeOf(listing: Listing): string | null {
+  const value = valuationOf(listing)
+  return value ? formatReferenceRange(value.p25, value.p75) : null
+}
+
+/** 强度主行：`面板分位 · TTK 降幅`，如 `P97.3 · −32%`；没有估值时统一显示单个 `—`。 */
+function strengthMainOf(listing: Listing): string {
+  const value = valuationOf(listing)
+  return value ? `${formatPanelPercentile(value.panelPercentile)} · ${formatTtkDelta(value.ttkDelta)}` : '—'
+}
+
+/** 强度副行：标准口径 TTK + 单位；没有估值时返回 null，模板不渲染副行。 */
+function strengthTtkOf(listing: Listing): string | null {
+  const value = valuationOf(listing)
+  return value ? `${formatTtk(value.ttk)} 回合` : null
 }
 
 /** 点整行跳到游戏内分页；行内的链接与按钮自己处理点击，不触发整行跳转。 */
@@ -160,6 +232,16 @@ function clearFilters() {
         <span class="c-rarity">rarity</span>
         <span class="c-bonuses">bonuses</span>
         <span class="c-quality">quality</span>
+        <span v-if="!isArmor" class="c-refprice c-refprice-head" :title="refCoverageTitle">
+          <span class="ref-head-main">参考价</span>
+          <span v-if="valuationBaseline" class="ref-baseline num">模型基线 {{ valuationBaseline }}</span>
+          <span class="ref-coverage">未覆盖或未收录 bonus 为 —</span>
+        </span>
+        <span v-if="!isArmor" class="c-strength c-strength-head" :title="strengthTitle">
+          <span class="strength-head-main">强度（参考）</span>
+          <span class="strength-unit">标准口径 TTK</span>
+          <span class="strength-assumption">双方 1B · HP 9,000 · Q50</span>
+        </span>
         <span class="c-price">price</span>
         <span class="c-bids">bids</span>
         <span class="c-time">剩余</span>
@@ -201,6 +283,40 @@ function clearFilters() {
           <span v-else class="muted">无</span>
         </span>
         <span class="c-quality num">{{ formatQuality(listing.quality) }}</span>
+        <span
+          v-if="!isArmor"
+          class="c-refprice num"
+          :class="{ 'is-missing': valuationStatus !== 'loading' && !valuationOf(listing) }"
+        >
+          <span v-if="valuationStatus === 'loading'" class="ref-skeleton" aria-hidden="true">
+            <i /><i />
+          </span>
+          <template v-else>
+            <span class="ref-main">
+              {{ referencePriceOf(listing)
+              }}<span
+                v-if="isDeepWater(listing)"
+                class="deep-water"
+                title="深水区：Red + 双特效组，参考价残差区间 0.61x–1.27x，实际成交可能明显偏离"
+                >⚠</span
+              ></span
+            >
+            <span v-if="referenceRangeOf(listing)" class="ref-sub">{{ referenceRangeOf(listing) }}</span>
+          </template>
+        </span>
+        <span
+          v-if="!isArmor"
+          class="c-strength num"
+          :class="{ 'is-missing': valuationStatus !== 'loading' && !valuationOf(listing) }"
+        >
+          <span v-if="valuationStatus === 'loading'" class="strength-skeleton" aria-hidden="true">
+            <i /><i />
+          </span>
+          <template v-else>
+            <span class="strength-main">{{ strengthMainOf(listing) }}</span>
+            <span v-if="strengthTtkOf(listing)" class="strength-sub">{{ strengthTtkOf(listing) }}</span>
+          </template>
+        </span>
         <span class="c-price num">{{ formatPrice(listing.price) }}</span>
         <span class="c-bids num">{{ listing.bids }}</span>
         <span class="c-time">
@@ -333,7 +449,7 @@ function clearFilters() {
 /* ---------- 表格 ---------- */
 
 .table-wrap {
-  --cols: 78px minmax(184px, 1.2fr) 86px 60px 66px 104px minmax(150px, 1fr) 78px 120px 44px 106px 92px minmax(152px, 1fr);
+  --cols: 78px minmax(184px, 1.2fr) 86px 60px 66px 104px minmax(150px, 1fr) 78px 240px 168px 120px 44px 106px 92px minmax(152px, 1fr);
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
@@ -352,6 +468,12 @@ function clearFilters() {
   display: grid;
   grid-template-columns: var(--cols);
   align-items: center;
+  min-width: 1728px;
+}
+
+/* 护甲列结构固定，不因武器新增参考价列而变宽。 */
+.table-wrap.is-armor .thead,
+.table-wrap.is-armor .trow {
   min-width: 1310px;
 }
 
@@ -359,7 +481,7 @@ function clearFilters() {
   position: sticky;
   top: 0;
   z-index: 3;
-  height: 34px;
+  min-height: 34px;
   border-bottom: 1px solid var(--line);
   background: var(--surface);
   color: var(--text-3);
@@ -373,10 +495,70 @@ function clearFilters() {
 
 .thead .c-quality,
 .thead .c-price,
+.thead .c-refprice,
+.thead .c-strength,
 .thead .c-bids,
 .thead .c-time,
 .thead .c-combat {
   text-align: right;
+}
+
+/* 列头：显示模型基线日期 + 覆盖范围短句；变高可接受，护甲页无此单元格。 */
+.thead .c-refprice-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  padding: 6px 10px;
+  line-height: 1.3;
+  white-space: normal;
+}
+
+.ref-head-main {
+  color: var(--text-2);
+}
+
+.ref-baseline {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+.ref-coverage {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+/* 强度列头：`标准口径 TTK` 只在此处可见一次，完整口径放 title。 */
+.thead .c-strength-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  padding: 6px 10px;
+  line-height: 1.3;
+  white-space: normal;
+}
+
+.strength-head-main {
+  color: var(--text-2);
+}
+
+.strength-unit {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.strength-assumption {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-3);
+  white-space: nowrap;
 }
 
 .trow {
@@ -484,6 +666,129 @@ function clearFilters() {
 .c-price {
   color: var(--text);
   font-weight: 600;
+}
+
+/* 参考价单元格：主行中位值 + 副行 P25–P75，两行都完整可见（列宽 240px）。
+   只作用于数据行，避免把表头字号一并放大。 */
+.trow .c-refprice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1.3;
+  text-align: right;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.c-refprice .ref-main {
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.c-refprice .ref-sub {
+  font-size: 11px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+/* 深水区标记：克制、不换行，不改变主行两行结构。 */
+.deep-water {
+  margin-left: 3px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-3);
+  white-space: nowrap;
+  cursor: help;
+}
+
+.c-refprice.is-missing {
+  color: var(--text-3);
+}
+
+.c-refprice.is-missing .ref-main {
+  font-weight: 400;
+}
+
+/* 强度单元格：主行 面板分位 · TTK 降幅，副行 标准口径 TTK；列宽 168px。
+   只作用于数据行，表头字号由 .thead 统一。 */
+.trow .c-strength {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1.3;
+  text-align: right;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.c-strength .strength-main {
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.c-strength .strength-sub {
+  font-size: 11px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.c-strength.is-missing {
+  color: var(--text-3);
+}
+
+.c-strength.is-missing .strength-main {
+  font-weight: 400;
+}
+
+/* 模型加载中的骨架：占住与真实数值相同的两行高度，避免列结构抖动。 */
+.ref-skeleton,
+.strength-skeleton {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  width: 100%;
+  vertical-align: middle;
+}
+
+.ref-skeleton i,
+.strength-skeleton i {
+  display: block;
+  width: 76%;
+  height: 9px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--surface-3) 25%, var(--line-soft) 37%, var(--surface-3) 63%);
+  background-size: 400% 100%;
+  animation: ref-shimmer 1.4s ease infinite;
+}
+
+.ref-skeleton i:last-child,
+.strength-skeleton i:last-child {
+  width: 56%;
+  height: 7px;
+  opacity: 0.75;
+}
+
+@keyframes ref-shimmer {
+  from {
+    background-position: 100% 50%;
+  }
+  to {
+    background-position: 0 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ref-skeleton i,
+  .strength-skeleton i {
+    animation: none;
+  }
 }
 
 .c-bids {
