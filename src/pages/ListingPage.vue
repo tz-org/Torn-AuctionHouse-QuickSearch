@@ -7,12 +7,15 @@ import { candidateBonusTypes, candidateNames } from '../domain/candidates'
 import { emptyCriteria, matches } from '../domain/filter'
 import {
   formatModelBaseline,
+  formatPanelPercentile,
   formatPrice,
   formatQuality,
   formatReferencePrice,
   formatReferenceRange,
   formatStat,
   formatTimeLeft,
+  formatTtk,
+  formatTtkDelta,
   profileUrl,
   rarityLabel,
 } from '../domain/format'
@@ -98,6 +101,13 @@ const refCoverageTitle = computed(
     '任一 bonus 类型未收录或 damage / accuracy 缺失时整行为 —。',
 )
 
+/** 强度列头：可见 `标准口径 TTK` 标注一次，完整口径与降幅定义放 title。 */
+const strengthTitle = computed(
+  () =>
+    '标准口径 TTK：双方 1B 属性、基础 HP 9,000、全套 Marauder Q50 中位（配件与子弹按固定规则）。' +
+    '面板分位为 damage 与 accuracy 在同型号历史成交样本中的位置；TTK 降幅相对本型号白板（无 bonus）。',
+)
+
 /** 命中筛选的全部条目（含已结束）：只跑一次 matches，其余集合都由它派生。 */
 const matchedAll = computed(() => kindListings.value.filter((listing) => matches(listing, criteria.value)))
 
@@ -150,6 +160,18 @@ function referencePriceOf(listing: Listing): string {
 function referenceRangeOf(listing: Listing): string | null {
   const value = valuationOf(listing)
   return value ? formatReferenceRange(value.p25, value.p75) : null
+}
+
+/** 强度主行：`面板分位 · TTK 降幅`，如 `P97.3 · −32%`；没有估值时统一显示单个 `—`。 */
+function strengthMainOf(listing: Listing): string {
+  const value = valuationOf(listing)
+  return value ? `${formatPanelPercentile(value.panelPercentile)} · ${formatTtkDelta(value.ttkDelta)}` : '—'
+}
+
+/** 强度副行：标准口径 TTK + 单位；没有估值时返回 null，模板不渲染副行。 */
+function strengthTtkOf(listing: Listing): string | null {
+  const value = valuationOf(listing)
+  return value ? `${formatTtk(value.ttk)} 回合` : null
 }
 
 /** 点整行跳到游戏内分页；行内的链接与按钮自己处理点击，不触发整行跳转。 */
@@ -211,6 +233,10 @@ function clearFilters() {
           <span v-if="valuationBaseline" class="ref-baseline num">模型基线 {{ valuationBaseline }}</span>
           <span class="ref-coverage">仅覆盖模型收录的武器型号</span>
         </span>
+        <span v-if="!isArmor" class="c-strength c-strength-head" :title="strengthTitle">
+          <span class="strength-head-main">强度</span>
+          <span class="strength-unit">标准口径 TTK</span>
+        </span>
         <span class="c-price">price</span>
         <span class="c-bids">bids</span>
         <span class="c-time">剩余</span>
@@ -263,6 +289,19 @@ function clearFilters() {
           <template v-else>
             <span class="ref-main">{{ referencePriceOf(listing) }}</span>
             <span v-if="referenceRangeOf(listing)" class="ref-sub">{{ referenceRangeOf(listing) }}</span>
+          </template>
+        </span>
+        <span
+          v-if="!isArmor"
+          class="c-strength num"
+          :class="{ 'is-missing': valuationStatus !== 'loading' && !valuationOf(listing) }"
+        >
+          <span v-if="valuationStatus === 'loading'" class="strength-skeleton" aria-hidden="true">
+            <i /><i />
+          </span>
+          <template v-else>
+            <span class="strength-main">{{ strengthMainOf(listing) }}</span>
+            <span v-if="strengthTtkOf(listing)" class="strength-sub">{{ strengthTtkOf(listing) }}</span>
           </template>
         </span>
         <span class="c-price num">{{ formatPrice(listing.price) }}</span>
@@ -397,7 +436,7 @@ function clearFilters() {
 /* ---------- 表格 ---------- */
 
 .table-wrap {
-  --cols: 78px minmax(184px, 1.2fr) 86px 60px 66px 104px minmax(150px, 1fr) 78px 240px 120px 44px 106px 92px minmax(152px, 1fr);
+  --cols: 78px minmax(184px, 1.2fr) 86px 60px 66px 104px minmax(150px, 1fr) 78px 240px 168px 120px 44px 106px 92px minmax(152px, 1fr);
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
@@ -416,7 +455,7 @@ function clearFilters() {
   display: grid;
   grid-template-columns: var(--cols);
   align-items: center;
-  min-width: 1560px;
+  min-width: 1728px;
 }
 
 /* 护甲列结构固定，不因武器新增参考价列而变宽。 */
@@ -444,6 +483,7 @@ function clearFilters() {
 .thead .c-quality,
 .thead .c-price,
 .thead .c-refprice,
+.thead .c-strength,
 .thead .c-bids,
 .thead .c-time,
 .thead .c-combat {
@@ -471,6 +511,28 @@ function clearFilters() {
 }
 
 .ref-coverage {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+/* 强度列头：`标准口径 TTK` 只在此处可见一次，完整口径放 title。 */
+.thead .c-strength-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  padding: 6px 10px;
+  line-height: 1.3;
+  white-space: normal;
+}
+
+.strength-head-main {
+  color: var(--text-2);
+}
+
+.strength-unit {
   font-size: 10px;
   font-weight: 400;
   color: var(--text-3);
@@ -617,8 +679,42 @@ function clearFilters() {
   font-weight: 400;
 }
 
+/* 强度单元格：主行 面板分位 · TTK 降幅，副行 标准口径 TTK；列宽 168px。 */
+.c-strength {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1.3;
+  text-align: right;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.c-strength .strength-main {
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.c-strength .strength-sub {
+  font-size: 11px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.c-strength.is-missing {
+  color: var(--text-3);
+}
+
+.c-strength.is-missing .strength-main {
+  font-weight: 400;
+}
+
 /* 模型加载中的骨架：占住与真实数值相同的两行高度，避免列结构抖动。 */
-.ref-skeleton {
+.ref-skeleton,
+.strength-skeleton {
   display: inline-flex;
   flex-direction: column;
   align-items: flex-end;
@@ -627,7 +723,8 @@ function clearFilters() {
   vertical-align: middle;
 }
 
-.ref-skeleton i {
+.ref-skeleton i,
+.strength-skeleton i {
   display: block;
   width: 76%;
   height: 9px;
@@ -637,7 +734,8 @@ function clearFilters() {
   animation: ref-shimmer 1.4s ease infinite;
 }
 
-.ref-skeleton i:last-child {
+.ref-skeleton i:last-child,
+.strength-skeleton i:last-child {
   width: 56%;
   height: 7px;
   opacity: 0.75;
@@ -653,7 +751,8 @@ function clearFilters() {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ref-skeleton i {
+  .ref-skeleton i,
+  .strength-skeleton i {
     animation: none;
   }
 }
