@@ -1,194 +1,122 @@
 #!/usr/bin/env node
-/**
- * 武器估值模型导出脚本
- *
- * 把 whiteknight 的完整 estimator_model.json 裁剪成只含推理字段的静态资产，
- * 并写出带版本的指针 manifest。同一输入重跑必须字节一致。
- *
- * 用法：
- *   node scripts/export-valuation-model.mjs --src <estimator_model.json> [--out public/data] [--version <label>]
- *
- * 输出：
- *   <out>/valuation-<version>.json
- *   <out>/valuation-manifest.json   { schema: 1, file: "valuation-<version>.json" }
- *
- * 约束（见 .temp/spec-notes/valuation-architecture.md §2）：
- *   - 字段白名单，只保留推理必需字段
- *   - dmP / acP / p1 / p2 / effpct 保留原始采样密度，不降采样
- *   - 对象键按固定顺序构造，数组保持源顺序，不写时间戳 / 随机数
- */
-
+// 将 whiteknight 的 estimator_model.json 裁剪为前端推理专用静态资产。
+// 用法：node scripts/export-valuation-model.mjs <source-json> [output-json]
 import { createHash } from 'node:crypto'
-import { gzipSync } from 'node:zlib'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const SCHEMA = 1
+const MODEL_VERSION = 1
 
-/** 解析 `--key value` / `--key=value`，未知参数直接报错。 */
-function parseArgs(argv) {
-  const args = {}
-  for (let i = 0; i < argv.length; i += 1) {
-    const token = argv[i]
-    if (!token.startsWith('--')) throw new Error(`无法识别的参数：${token}`)
-    const eq = token.indexOf('=')
-    if (eq !== -1) {
-      args[token.slice(2, eq)] = token.slice(eq + 1)
-      continue
-    }
-    const key = token.slice(2)
-    const value = argv[i + 1]
-    if (value === undefined || value.startsWith('--')) throw new Error(`参数 --${key} 缺少值`)
-    args[key] = value
-    i += 1
-  }
-  return args
-}
+const __dirname = dirname(fileURLToPath(import.meta.url))
+const DEFAULT_OUTPUT_DIR = resolve(__dirname, '..', 'public', 'data')
+const MANIFEST_FILENAME = 'valuation-manifest.json'
 
-function pick(source, key, fallback) {
-  return Object.prototype.hasOwnProperty.call(source, key) ? source[key] : fallback
-}
-
-/** model 字段白名单，顺序固定。 */
-function trimModel(model) {
+function stripModel(raw) {
   return {
-    name: model.name,
-    cat: model.cat,
-    dmP: model.dmP,
-    acP: model.acP,
-    alpha: pick(model, 'alpha', 0),
-    or: pick(model, 'or', 0),
-    rd: pick(model, 'rd', 0),
-    ef: pick(model, 'ef', {}),
-    u: pick(model, 'u', 0),
-    h: pick(model, 'h', []),
-    do: pick(model, 'do', 0),
-    ttkM: pick(model, 'ttkM', 0),
+    name: raw.name,
+    alpha: raw.alpha,
+    or: raw.or,
+    rd: raw.rd,
+    u: raw.u,
+    do: raw.do,
+    ttkM: raw.ttkM,
+    h: raw.h,
+    ef: raw.ef,
+    dmP: raw.dmP,
+    acP: raw.acP,
   }
 }
 
-/** effect 字段白名单，顺序固定。 */
-function trimEffect(effect) {
-  return {
-    name: effect.name,
-    cls: effect.cls,
-    b1: pick(effect, 'b1', 0),
-    b2: pick(effect, 'b2', 0),
-    s1: pick(effect, 's1', 0),
-    s2: pick(effect, 's2', 0),
-    p1: pick(effect, 'p1', []),
-    p2: pick(effect, 'p2', []),
-    tiers: pick(effect, 'tiers', null),
+function stripEffect(raw) {
+  const entry = {
+    name: raw.name,
+    cls: raw.cls,
+    tiers: raw.tiers ?? null,
+    b1: raw.b1,
+    s1: raw.s1,
+    p1: raw.p1,
   }
+  // 仅当次特效参数与主特效不同才写入，保持体积最小且无损。
+  if (raw.b2 !== undefined && raw.b2 !== raw.b1) entry.b2 = raw.b2
+  if (raw.s2 !== undefined && raw.s2 !== raw.s1) entry.s2 = raw.s2
+  if (raw.p2 !== undefined && JSON.stringify(raw.p2) !== JSON.stringify(raw.p1)) {
+    entry.p2 = raw.p2
+  }
+  return entry
 }
 
-/** residSeg 条目只保留推理用到的分位，去掉样本量 n。 */
-function trimResidSeg(seg) {
-  return {
-    p10: seg.p10,
-    p25: seg.p25,
-    p50: seg.p50,
-    p75: seg.p75,
-    p90: seg.p90,
+export function exportValuationModel(rawBuffer) {
+  const sourceHash = createHash('sha256').update(rawBuffer).digest('hex')
+  const raw = JSON.parse(rawBuffer.toString('utf8'))
+
+  if (!Array.isArray(raw.models) || !Array.isArray(raw.effects) || !raw.coef || !raw.ttk) {
+    throw new Error('源模型缺少必要字段（models / effects / coef / ttk）')
   }
-}
-
-function buildAsset(source, version, sourceHash) {
-  const baseline = source.lastDay
-
-  const residSeg = {}
-  for (const [key, seg] of Object.entries(source.residSeg)) residSeg[key] = trimResidSeg(seg)
+  if (typeof raw.lastDay !== 'string' || !raw.lastDay) {
+    throw new Error('源模型缺少训练基线日期 lastDay')
+  }
 
   return {
-    schema: SCHEMA,
-    version,
-    baseline,
+    version: MODEL_VERSION,
+    baselineDate: raw.lastDay,
     sourceHash,
-    weeks: source.weeks,
-    n: source.n,
-    r2Recent: source.r2Recent,
-    coef: source.coef,
-    ttk: source.ttk,
-    resid: {
-      p10: source.resid.p10,
-      p25: source.resid.p25,
-      p50: source.resid.p50,
-      p75: source.resid.p75,
-      p90: source.resid.p90,
-    },
-    residSeg,
-    effpct: source.effpct,
-    duals: source.duals,
-    weak: source.weak,
-    models: source.models.map(trimModel),
-    effects: source.effects.map(trimEffect),
+    weeks: raw.weeks,
+    coef: raw.coef,
+    resid: raw.resid,
+    residSeg: raw.residSeg,
+    duals: raw.duals,
+    weak: raw.weak,
+    ttk: raw.ttk,
+    effpct: raw.effpct,
+    models: raw.models.map(stripModel),
+    effects: raw.effects.map(stripEffect),
   }
-}
-
-function fail(message) {
-  console.error(`✗ ${message}`)
-  process.exit(1)
 }
 
 function main() {
-  let args
-  try {
-    args = parseArgs(process.argv.slice(2))
-  } catch (error) {
-    fail(error.message)
+  const [, , sourceArg, outputDirArg] = process.argv
+  if (!sourceArg) {
+    console.error('用法: node scripts/export-valuation-model.mjs <source-json> [output-dir]')
+    process.exit(1)
   }
 
-  if (!args.src) fail('缺少 --src <estimator_model.json>')
+  const sourcePath = resolve(sourceArg)
+  const outputDir = outputDirArg ? resolve(outputDirArg) : DEFAULT_OUTPUT_DIR
+  const rawBuffer = readFileSync(sourcePath)
+  const exported = exportValuationModel(rawBuffer)
+  const serialized = JSON.stringify(exported)
 
-  const srcPath = resolve(ROOT, args.src)
-  const outDir = resolve(ROOT, args.out ?? 'public/data')
+  const assetFile = `valuation-${exported.baselineDate}.${exported.sourceHash.slice(0, 8)}.json`
+  const assetPath = resolve(outputDir, assetFile)
+  const manifestPath = resolve(outputDir, MANIFEST_FILENAME)
+  const manifest = JSON.stringify({ version: MODEL_VERSION, file: assetFile })
 
-  let raw
-  try {
-    raw = readFileSync(srcPath)
-  } catch {
-    fail(`读不到源模型：${srcPath}`)
-  }
+  mkdirSync(outputDir, { recursive: true })
+  writeFileSync(assetPath, serialized, 'utf8')
+  writeFileSync(manifestPath, manifest, 'utf8')
 
-  let source
-  try {
-    source = JSON.parse(raw.toString('utf8'))
-  } catch {
-    fail(`源模型不是合法 JSON：${srcPath}`)
-  }
-
-  if (!source.lastDay || !Array.isArray(source.models) || !Array.isArray(source.effects)) {
-    fail('源模型缺少 lastDay / models / effects，不是预期的 estimator_model.json')
-  }
-
-  const sourceHash = createHash('sha256').update(raw).digest('hex')
-  const baseline = source.lastDay
-  const version = args.version ?? `${baseline}.${sourceHash.slice(0, 8)}`
-
-  if (!/^[A-Za-z0-9._-]+$/.test(version)) {
-    fail(`版本标签只允许 [A-Za-z0-9._-]，收到：${version}`)
-  }
-
-  const asset = buildAsset(source, version, sourceHash)
-  const assetJson = JSON.stringify(asset)
-  const manifestJson = JSON.stringify({ schema: SCHEMA, file: `valuation-${version}.json` })
-  const gzipBytes = gzipSync(Buffer.from(assetJson), { level: 9 })
-
-  mkdirSync(outDir, { recursive: true })
-  writeFileSync(join(outDir, `valuation-${version}.json`), assetJson)
-  writeFileSync(join(outDir, 'valuation-manifest.json'), manifestJson)
-
-  console.log(`✓ 导出武器估值模型 ${version}`)
-  console.log(`  源文件    ${srcPath}`)
-  console.log(`  sha256    ${sourceHash}`)
-  console.log(`  基线      ${baseline}`)
-  console.log(`  型号      ${asset.models.length}`)
-  console.log(`  特效      ${asset.effects.length}`)
-  console.log(`  raw       ${(assetJson.length / 1024 / 1024).toFixed(2)} MB`)
-  console.log(`  gzip      ${(gzipBytes.length / 1024).toFixed(0)} KB`)
-  console.log(`  输出      ${join(outDir, `valuation-${version}.json`)}`)
+  const outHash = createHash('sha256').update(serialized, 'utf8').digest('hex')
+  console.log(
+    JSON.stringify(
+      {
+        version: exported.version,
+        baselineDate: exported.baselineDate,
+        sourceHash: exported.sourceHash,
+        assetFile,
+        assetPath,
+        manifestPath,
+        outputBytes: Buffer.byteLength(serialized, 'utf8'),
+        outputHash: outHash,
+        models: exported.models.length,
+        effects: exported.effects.length,
+      },
+      null,
+      2,
+    ),
+  )
 }
 
-main()
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main()
+}

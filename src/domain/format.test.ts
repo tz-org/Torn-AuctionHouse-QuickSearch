@@ -4,14 +4,14 @@ import {
   formatPanelPercentile,
   formatPrice,
   formatQuality,
-  formatReferencePrice,
   formatReferenceRange,
   formatSnapshotAge,
+  formatStandardTtk,
   formatStat,
   formatTimeLeft,
   formatTimeOfDay,
-  formatTtk,
-  formatTtkDelta,
+  formatTtkReduction,
+  formatValuationWarning,
   profileUrl,
   rarityLabel,
 } from './format'
@@ -29,6 +29,83 @@ describe('price 展示', () => {
 
   it('超过 int32 不截断、不用科学计数法', () => {
     expect(formatPrice(5_450_000_001)).toBe('5,450,000,001')
+  })
+})
+
+describe('参考价区间展示', () => {
+  it('用 en-dash 连接两个完整千位分隔数字，不做缩写', () => {
+    expect(formatReferenceRange(120_000_000, 180_000_000)).toBe('120,000,000–180,000,000')
+    expect(formatReferenceRange(950_000, 1_450_000)).toBe('950,000–1,450,000')
+  })
+
+  it('浮点分位四舍五入为整数后再格式化', () => {
+    expect(formatReferenceRange(120_000_000.4, 180_000_000.6)).toBe('120,000,000–180,000,001')
+  })
+
+  it('超过 int32 不截断、不用科学计数法', () => {
+    expect(formatReferenceRange(3_200_000_000, 6_500_000_001)).toBe('3,200,000,000–6,500,000,001')
+  })
+})
+
+describe('参考价告警提示', () => {
+  it('无模型告警时返回 null', () => {
+    expect(formatValuationWarning([])).toBeNull()
+  })
+
+  it('有模型 warnings 时原样透出告警文案', () => {
+    const msg = 'M-15A4 极深水区(u<-0.40)存在市场天花板，模型中位价可能偏高约 1.5~2 倍'
+    expect(formatValuationWarning([msg])).toBe(msg)
+  })
+
+  it('存在多条模型 warnings 时用中文分号合并展示', () => {
+    expect(formatValuationWarning(['告警一', '告警二'])).toBe('告警一；告警二')
+  })
+})
+
+describe('面板分位展示', () => {
+  it('格式化为 P + 一位小数', () => {
+    expect(formatPanelPercentile(0.973)).toBe('P97.3')
+    expect(formatPanelPercentile(0.5)).toBe('P50.0')
+    expect(formatPanelPercentile(0.0456)).toBe('P4.6')
+  })
+
+  it('边界 0 与 1 以及越界输入夹取在 [0, 1]', () => {
+    expect(formatPanelPercentile(0)).toBe('P0.0')
+    expect(formatPanelPercentile(1)).toBe('P100.0')
+    expect(formatPanelPercentile(-0.2)).toBe('P0.0')
+    expect(formatPanelPercentile(1.5)).toBe('P100.0')
+  })
+})
+
+describe('TTK 降幅展示', () => {
+  it('缩短 TTK（正降幅）显示为 Unicode 负号 −X%', () => {
+    expect(formatTtkReduction(32)).toBe('−32%')
+    expect(formatTtkReduction(32.4)).toBe('−32%')
+    expect(formatTtkReduction(32.6)).toBe('−33%')
+    expect(formatTtkReduction(0.6)).toBe('−1%')
+  })
+
+  it('无变化或四舍五入为 0 时统一显示 0%，不出现 −0% 或 +0%', () => {
+    expect(formatTtkReduction(0)).toBe('0%')
+    expect(formatTtkReduction(-0)).toBe('0%')
+    expect(formatTtkReduction(0.4)).toBe('0%')
+    expect(formatTtkReduction(-0.4)).toBe('0%')
+  })
+
+  it('bonus 组合反而延长 TTK（负降幅）时显示 +X%，不是 −X%', () => {
+    expect(formatTtkReduction(-5)).toBe('+5%')
+    expect(formatTtkReduction(-5.2)).toBe('+5%')
+    expect(formatTtkReduction(-5.8)).toBe('+6%')
+    expect(formatTtkReduction(-0.6)).toBe('+1%')
+  })
+})
+
+describe('标准口径 TTK 展示', () => {
+  it('保留两位小数并带单位「回合」', () => {
+    expect(formatStandardTtk(38.13)).toBe('38.13 回合')
+    expect(formatStandardTtk(12)).toBe('12.00 回合')
+    expect(formatStandardTtk(25.4)).toBe('25.40 回合')
+    expect(formatStandardTtk(38.136)).toBe('38.14 回合')
   })
 })
 
@@ -109,63 +186,5 @@ describe('页头短时刻展示', () => {
   it('只显示 时:分', () => {
     const ts = Math.floor(new Date(2026, 10, 30, 4, 12).getTime() / 1000)
     expect(formatTimeOfDay(ts)).toBe('04:12')
-  })
-})
-
-describe('参考价展示', () => {
-  it('中位值四舍五入到整数，带千位分隔符，不缩写', () => {
-    expect(formatReferencePrice(151_367_581.4)).toBe('151,367,581')
-    expect(formatReferencePrice(151_367_581.6)).toBe('151,367,582')
-    expect(formatReferencePrice(999)).toBe('999')
-  })
-
-  it('区间两端都是完整数字，用 en dash 连接', () => {
-    expect(formatReferenceRange(137_207_919, 165_017_803)).toBe('137,207,919 – 165,017,803')
-  })
-})
-
-describe('强度展示', () => {
-  it('面板分位保留一位小数，去掉尾零', () => {
-    expect(formatPanelPercentile(0.973)).toBe('P97.3')
-    expect(formatPanelPercentile(0.29)).toBe('P29')
-    expect(formatPanelPercentile(0.294)).toBe('P29.4')
-    expect(formatPanelPercentile(0)).toBe('P0')
-    expect(formatPanelPercentile(1)).toBe('P100')
-  })
-
-  it('标准口径 TTK 保留两位小数', () => {
-    expect(formatTtk(38.126)).toBe('38.13')
-    expect(formatTtk(38)).toBe('38.00')
-  })
-
-  it('TTK 降幅：负值用 U+2212，一位小数去尾零', () => {
-    expect(formatTtkDelta(-0.32)).toBe('−32%')
-    expect(formatTtkDelta(-0.325)).toBe('−32.5%')
-    expect(formatTtkDelta(0.05)).toBe('+5%')
-    expect(formatTtkDelta(0)).toBe('0%')
-    expect(formatTtkDelta(-0.0004)).toBe('0%')
-  })
-
-  it('TTK 降幅：极小值四舍五入到 0，不再带符号', () => {
-    expect(formatTtkDelta(0.0004)).toBe('0%')
-    expect(formatTtkDelta(-1e-9)).toBe('0%')
-    expect(formatTtkDelta(1e-9)).toBe('0%')
-    expect(formatTtkDelta(-0.0051)).toBe('−0.5%')
-    expect(formatTtkDelta(0.0051)).toBe('+0.5%')
-  })
-
-  it('TTK 降幅：极端量级不截断，符号与量级都存在', () => {
-    expect(formatTtkDelta(-1)).toBe('−100%')
-    expect(formatTtkDelta(2)).toBe('+200%')
-  })
-
-  it('面板分位：极小值显示为 P0，不出现 P0.0', () => {
-    expect(formatPanelPercentile(0.0001)).toBe('P0')
-    expect(formatPanelPercentile(0.9999)).toBe('P100')
-  })
-
-  it('标准口径 TTK：小数位不足时补零，不四舍五入成整数', () => {
-    expect(formatTtk(9.5)).toBe('9.50')
-    expect(formatTtk(0)).toBe('0.00')
   })
 })

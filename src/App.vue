@@ -4,7 +4,6 @@
 import { computed, ref, watch } from 'vue'
 import { createApiClient } from './api/client'
 import { API_ERROR_MESSAGES } from './api/errors'
-import { createValuationModelLoader } from './api/valuationModel'
 import { formatSnapshotAge, formatTimeOfDay } from './domain/format'
 import { isExpired } from './domain/jump'
 import type { Kind } from './domain/types'
@@ -13,7 +12,7 @@ import { useCatalog } from './state/useCatalog'
 import { useFilterStates } from './state/useFilterStates'
 import { useNow } from './state/useNow'
 import { useSnapshot } from './state/useSnapshot'
-import { useValuation } from './state/useValuation'
+import { useValuationModel } from './state/useValuationModel'
 import { toast } from './ui/toast'
 import KeyGate from './components/KeyGate.vue'
 import ListingPage from './pages/ListingPage.vue'
@@ -33,9 +32,11 @@ const {
   ensure: ensureCatalog,
   rebuild: rebuildCatalog,
 } = useCatalog({ source: client })
-
-const valuationLoader = createValuationModelLoader()
-const { model: valuationModel, status: valuationStatus, load: loadValuation } = useValuation(valuationLoader)
+const {
+  model: valuationModel,
+  status: valuationStatus,
+  load: loadValuationModel,
+} = useValuationModel()
 
 const activeKind = ref<Kind>('Weapon')
 const { criteria, showExpired } = useFilterStates(activeKind)
@@ -72,14 +73,11 @@ watch(catalogReady, (ready) => {
   void ensureCatalog(key.value, snapshot.value.listings)
 })
 
-// 首次拿到快照后后台加载参考价模型：不 await、不阻塞列表，失败也不重试。
-let valuationStarted = false
+// 快照到达后后台异步加载估值模型，不阻塞列表首屏渲染。
 watch(
   () => snapshot.value,
-  (value) => {
-    if (!value || valuationStarted) return
-    valuationStarted = true
-    void loadValuation()
+  (snap) => {
+    if (snap) void loadValuationModel()
   },
   { immediate: true },
 )
@@ -181,11 +179,11 @@ async function onRebuildCatalog() {
         :catalog-missing="catalogMissing"
         :catalog-loading="catalogLoading"
         :catalog-error="catalogError"
+        :valuation-model="valuationModel"
+        :valuation-status="valuationStatus"
         v-model:criteria="criteria"
         v-model:show-expired="showExpired"
         :now="now"
-        :valuation-model="valuationModel"
-        :valuation-status="valuationStatus"
         @rebuild="onRebuildCatalog"
       />
     </main>
