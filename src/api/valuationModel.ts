@@ -37,7 +37,7 @@ export function createValuationModelLoader(
   async function fetchValuationModel(): Promise<ValuationModel> {
     let response: Response
     try {
-      response = await fetchImpl(url)
+      response = await fetchImpl(url, { cache: 'force-cache' })
     } catch {
       throw new ValuationModelError('network')
     }

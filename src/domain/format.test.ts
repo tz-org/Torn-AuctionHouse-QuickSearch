@@ -48,31 +48,17 @@ describe('参考价区间展示', () => {
 })
 
 describe('参考价告警提示', () => {
-  it('普通档位且无模型告警时返回 null', () => {
-    expect(formatValuationWarning({ primaryTier: 'Yellow', warnings: [] }, 1)).toBeNull()
-    expect(formatValuationWarning({ primaryTier: 'Orange', warnings: [] }, 2)).toBeNull()
-    expect(formatValuationWarning({ primaryTier: 'Red', warnings: [] }, 1)).toBeNull()
-    expect(formatValuationWarning({ primaryTier: null, warnings: [] }, 0)).toBeNull()
+  it('无模型告警时返回 null', () => {
+    expect(formatValuationWarning([])).toBeNull()
   })
 
-  it('有模型 warnings 时透出告警文案', () => {
+  it('有模型 warnings 时原样透出告警文案', () => {
     const msg = 'M-15A4 极深水区(u<-0.40)存在市场天花板，模型中位价可能偏高约 1.5~2 倍'
-    expect(formatValuationWarning({ primaryTier: 'Red', warnings: [msg] }, 1)).toBe(msg)
+    expect(formatValuationWarning([msg])).toBe(msg)
   })
 
-  it('Red 双 bonus 分档返回高不确定性提示', () => {
-    const warning = formatValuationWarning({ primaryTier: 'Red', warnings: [] }, 2)
-    expect(warning).not.toBeNull()
-    expect(warning).toContain('Red')
-    expect(warning).toContain('bonus')
-  })
-
-  it('同时命中模型 warnings 与 Red 双 bonus 时合并展示', () => {
-    const msg = 'M-15A4 极深水区(u<-0.40)存在市场天花板，模型中位价可能偏高约 1.5~2 倍'
-    const warning = formatValuationWarning({ primaryTier: 'Red', warnings: [msg] }, 2)
-    expect(warning).toContain(msg)
-    expect(warning).toContain('Red')
-    expect(warning).toContain('；')
+  it('存在多条模型 warnings 时用中文分号合并展示', () => {
+    expect(formatValuationWarning(['告警一', '告警二'])).toBe('告警一；告警二')
   })
 })
 

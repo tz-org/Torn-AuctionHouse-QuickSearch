@@ -40,11 +40,14 @@ function makeListing(overrides: Partial<Listing> = {}): Listing {
 }
 
 describe('估值模型解析与前置条件', () => {
-  it('正常模型解析后暴露基线日期、版本与源文件 hash', () => {
+  it('正常模型解析后暴露基线日期、版本与源文件 hash，且导出资产不含非推理元数据', () => {
     expect(model).not.toBeNull()
     expect(model.version).toBe(1)
     expect(model.baselineDate).toBe('2026-11-18')
     expect(model.sourceHash).toMatch(/^[a-f0-9]{64}$/)
+    expect(rawModel).not.toHaveProperty('n')
+    expect(rawModel).not.toHaveProperty('r2')
+    expect(rawModel).not.toHaveProperty('r2Recent')
   })
 
   it('版本不识别或结构缺字段时校验失败', () => {
@@ -315,7 +318,7 @@ describe('边界与特殊场景', () => {
     const res = valuateWeapon(deepWater, model)
     expect(res).not.toBeNull()
     expect(res!.primaryTier).toBe('Red')
-    expect(res!.u).toBeLessThan(-0.4)
+    expect(res!.ttkLogDelta).toBeLessThan(-0.4)
     expect(res!.warnings).toHaveLength(1)
     expect(res!.warnings[0]).toContain('M-15A4')
   })
