@@ -83,6 +83,15 @@ export function createValuationModelLoader(
   }
 
   async function fetchValuationModel(): Promise<ValuationModel> {
+    const inlinePayload = (globalThis as { __INLINE_VALUATION_MODEL__?: unknown }).__INLINE_VALUATION_MODEL__
+    if (inlinePayload !== undefined) {
+      const validated = validateValuationModelPayload(inlinePayload)
+      if (!validated.ok) {
+        throw new ValuationModelError(validated.reason)
+      }
+      return validated.model
+    }
+
     const manifestBody = await fetchJson(valuationManifestUrl(base), 'no-cache')
     const file = parseManifestFile(manifestBody)
 

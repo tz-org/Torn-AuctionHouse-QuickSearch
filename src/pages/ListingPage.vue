@@ -205,9 +205,9 @@ function clearFilters() {
         </span>
         <span v-if="!isArmor" class="c-strength" :title="STRENGTH_HEADER_TITLE">
           <span class="th-main">
-            <span>强度（参考）</span>
+            <span>TTK</span>
           </span>
-          <span class="th-note">标准口径 TTK · 1B属性/9k HP/Marauder Q50</span>
+          <span class="th-note">标准口径 · 1B属性/9k HP/Marauder Q50</span>
         </span>
         <span class="c-price">price</span>
         <span class="c-bids">bids</span>
@@ -275,17 +275,17 @@ function clearFilters() {
         <span v-if="!isArmor" class="c-strength num">
           <template v-if="row.valuation">
             <span class="strength-main">
-              {{ formatPanelPercentile(row.valuation.panelPct) }} ·
+              {{ formatStandardTtk(row.valuation.ttk) }} · 较白板
               {{ formatTtkReduction(row.valuation.ttkReductionPct) }}
             </span>
             <span class="strength-ttk">
-              {{ formatStandardTtk(row.valuation.ttk) }}
+              同型号面板 {{ formatPanelPercentile(row.valuation.panelPct) }}
             </span>
           </template>
           <span
             v-else-if="valuationStatus === 'loading' && !row.expired"
             class="strength-skeleton"
-            aria-label="强度加载中"
+            aria-label="TTK 加载中"
           >
             <span class="ref-skeleton" />
             <span class="ref-skeleton is-sub" />
