@@ -156,6 +156,31 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
 }
 
+function isOptionalFiniteNumber(value: unknown): boolean {
+  return value === undefined || isFiniteNumber(value)
+}
+
+function isQuantilePair(value: unknown): value is QuantilePair {
+  return Array.isArray(value) && value.length === 2 && isFiniteNumber(value[0]) && isFiniteNumber(value[1])
+}
+
+function isQuantileTable(value: unknown, nonEmpty: boolean): value is QuantilePair[] {
+  if (!Array.isArray(value)) return false
+  if (nonEmpty && value.length === 0) return false
+  for (const pair of value) {
+    if (!isQuantilePair(pair)) return false
+  }
+  return true
+}
+
+function isFiniteNumberRecord(value: unknown): value is Record<string, number> {
+  if (!isRecord(value)) return false
+  for (const v of Object.values(value)) {
+    if (!isFiniteNumber(v)) return false
+  }
+  return true
+}
+
 function isResidualQuantiles(value: unknown): value is ResidualQuantiles {
   if (!isRecord(value)) return false
   return (
@@ -167,17 +192,32 @@ function isResidualQuantiles(value: unknown): value is ResidualQuantiles {
   )
 }
 
+function isValidEffectTiers(value: unknown): value is EffectTiers | null {
+  if (value === null || value === undefined) return true
+  if (!isRecord(value)) return false
+  for (const key of TIER_KEY_ORDER) {
+    const range = value[key]
+    if (range !== undefined && !isQuantilePair(range)) return false
+  }
+  return true
+}
+
 function isValidWeaponModel(value: unknown): value is WeaponModelEntry {
   if (!isRecord(value)) return false
   return (
     typeof value.name === 'string' &&
     value.name.length > 0 &&
     isFiniteNumber(value.alpha) &&
+    isFiniteNumber(value.or) &&
+    isFiniteNumber(value.rd) &&
+    isFiniteNumber(value.u) &&
+    isFiniteNumber(value.do) &&
     isFiniteNumber(value.ttkM) &&
-    Array.isArray(value.dmP) &&
-    Array.isArray(value.acP) &&
-    Array.isArray(value.h) &&
-    isRecord(value.ef)
+    value.ttkM > 0 &&
+    isQuantileTable(value.dmP, true) &&
+    isQuantileTable(value.acP, true) &&
+    isQuantileTable(value.h, false) &&
+    isFiniteNumberRecord(value.ef)
   )
 }
 
@@ -187,10 +227,73 @@ function isValidEffectModel(value: unknown): value is EffectModelEntry {
     typeof value.name === 'string' &&
     value.name.length > 0 &&
     (value.cls === 'func' || value.cls === 'out') &&
+    isValidEffectTiers(value.tiers) &&
     isFiniteNumber(value.b1) &&
     isFiniteNumber(value.s1) &&
-    Array.isArray(value.p1)
+    isOptionalFiniteNumber(value.b2) &&
+    isOptionalFiniteNumber(value.s2) &&
+    isQuantileTable(value.p1, true) &&
+    (value.p2 === undefined || isQuantileTable(value.p2, true))
   )
+}
+
+function isValidRegressionCoef(value: unknown): value is RegressionCoef {
+  if (!isRecord(value)) return false
+  return (
+    isFiniteNumber(value.b0) &&
+    isFiniteNumber(value.time) &&
+    isFiniteNumber(value.gu) &&
+    isQuantileTable(value.gh, false) &&
+    isFiniteNumber(value.pctl) &&
+    isFiniteNumber(value.pctl50) &&
+    isFiniteNumber(value.pctl80) &&
+    isFiniteNumber(value.pctl95) &&
+    isFiniteNumber(value.orap) &&
+    isFiniteNumber(value.redp) &&
+    isOptionalFiniteNumber(value.redlift) &&
+    isOptionalFiniteNumber(value.duallift) &&
+    isFiniteNumber(value.dualp) &&
+    isOptionalFiniteNumber(value.dualp60) &&
+    isOptionalFiniteNumber(value.dualp80) &&
+    isOptionalFiniteNumber(value.dualp90) &&
+    isFiniteNumber(value.dualO) &&
+    isFiniteNumber(value.dualR) &&
+    isOptionalFiniteNumber(value.dout) &&
+    isOptionalFiniteNumber(value.doutp2) &&
+    isOptionalFiniteNumber(value.wpair) &&
+    isFiniteNumber(value.v1p50) &&
+    isFiniteNumber(value.v1p80) &&
+    isFiniteNumber(value.v1p95) &&
+    isFiniteNumber(value.v2p50) &&
+    isFiniteNumber(value.v2p80) &&
+    isFiniteNumber(value.v2p95)
+  )
+}
+
+function isValidTtkSurrogate(value: unknown): value is TtkSurrogate {
+  if (!isRecord(value)) return false
+  if (
+    !isFiniteNumber(value.b0) ||
+    !isFiniteNumber(value.dmg) ||
+    !isFiniteNumber(value.acc) ||
+    !isFiniteNumber(value.dmg2) ||
+    !isFiniteNumber(value.acc2) ||
+    !isFiniteNumber(value.dac) ||
+    !isOptionalFiniteNumber(value.e12) ||
+    !isOptionalFiniteNumber(value.eo) ||
+    !isOptionalFiniteNumber(value.er) ||
+    !isFiniteNumberRecord(value.p12) ||
+    !isFiniteNumberRecord(value.model) ||
+    !isRecord(value.eff)
+  ) {
+    return false
+  }
+  for (const coefs of Object.values(value.eff)) {
+    if (!Array.isArray(coefs) || coefs.length < 2 || !coefs.every(isFiniteNumber)) {
+      return false
+    }
+  }
+  return true
 }
 
 /** 校验静态模型资产 JSON 并构建查找索引；区分版本不支持与结构损坏。 */
@@ -208,19 +311,12 @@ export function validateValuationModelPayload(raw: unknown): ModelValidationResu
     typeof raw.sourceHash !== 'string' ||
     raw.sourceHash.length === 0 ||
     !isFiniteNumber(raw.weeks) ||
-    !isRecord(raw.coef) ||
-    !isFiniteNumber(raw.coef.b0) ||
-    !isFiniteNumber(raw.coef.time) ||
-    !Array.isArray(raw.coef.gh) ||
+    !isValidRegressionCoef(raw.coef) ||
     !isResidualQuantiles(raw.resid) ||
     !isRecord(raw.residSeg) ||
-    !isRecord(raw.duals) ||
+    !isFiniteNumberRecord(raw.duals) ||
     !Array.isArray(raw.weak) ||
-    !isRecord(raw.ttk) ||
-    !isFiniteNumber(raw.ttk.b0) ||
-    !isRecord(raw.ttk.model) ||
-    !isRecord(raw.ttk.eff) ||
-    !isRecord(raw.ttk.p12) ||
+    !isValidTtkSurrogate(raw.ttk) ||
     !isRecord(raw.effpct) ||
     !Array.isArray(raw.models) ||
     raw.models.length === 0 ||
@@ -228,6 +324,14 @@ export function validateValuationModelPayload(raw: unknown): ModelValidationResu
     raw.effects.length === 0
   ) {
     return { ok: false, reason: 'invalid-format' }
+  }
+
+  for (const seg of Object.values(raw.residSeg)) {
+    if (!isResidualQuantiles(seg)) return { ok: false, reason: 'invalid-format' }
+  }
+
+  for (const table of Object.values(raw.effpct)) {
+    if (!isQuantileTable(table, true)) return { ok: false, reason: 'invalid-format' }
   }
 
   const modelsByName = new Map<string, WeaponModelEntry>()
@@ -255,12 +359,12 @@ export function validateValuationModelPayload(raw: unknown): ModelValidationResu
       baselineDate: raw.baselineDate,
       sourceHash: raw.sourceHash,
       weeks: raw.weeks,
-      coef: raw.coef as unknown as RegressionCoef,
+      coef: raw.coef,
       resid: raw.resid,
       residSeg: raw.residSeg as Record<string, ResidualQuantiles>,
-      duals: raw.duals as Record<string, number>,
+      duals: raw.duals,
       weakSet,
-      ttk: raw.ttk as unknown as TtkSurrogate,
+      ttk: raw.ttk,
       effpct: raw.effpct as Record<string, QuantilePair[]>,
       modelsByName,
       effectsByName,
@@ -331,7 +435,7 @@ function tierOf(model: ValuationModel, effectName: string, value: number): Effec
     }
   }
 
-  const keys = (Object.keys(tiers) as Array<(typeof TIER_KEY_ORDER)[number]>).filter((k) => tiers[k] !== undefined)
+  const keys = TIER_KEY_ORDER.filter((k) => tiers[k] !== undefined)
   if (keys.length === 0) return null
   keys.sort((a, b) => {
     const da = Math.abs(value - tiers[a]![0])
@@ -402,7 +506,7 @@ export function valuateWeapon(listing: Listing, model: ValuationModel): WeaponVa
 
   // 只要有任一 bonus 未被模型收录，整条不给估值（避免漏算特效导致系统性低估）。
   for (const bonus of listing.bonuses) {
-    if (!model.effectsByName.has(bonus.type)) return null
+    if (!model.effectsByName.has(bonus.type) || !Number.isFinite(bonus.value)) return null
   }
 
   const e1 = listing.bonuses[0]?.type ?? ''

@@ -216,6 +216,11 @@ function clearFilters() {
           <template v-if="valuations.get(listing.id)">
             {{ formatPrice(Math.round(valuations.get(listing.id)!.median)) }}
           </template>
+          <span
+            v-else-if="valuationStatus === 'loading' && !isExpired(listing, now)"
+            class="ref-skeleton"
+            aria-label="参考价加载中"
+          />
           <span v-else class="muted">—</span>
         </span>
         <span class="c-price num">{{ formatPrice(listing.price) }}</span>
@@ -508,6 +513,26 @@ function clearFilters() {
 .c-price {
   color: var(--text);
   font-weight: 600;
+}
+
+.ref-skeleton {
+  display: inline-block;
+  width: 82px;
+  height: 12px;
+  vertical-align: middle;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--text-3) 22%, transparent);
+  animation: ref-skeleton-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes ref-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.9;
+  }
 }
 
 .c-bids {
