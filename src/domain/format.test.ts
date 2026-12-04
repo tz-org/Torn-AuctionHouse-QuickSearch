@@ -3,10 +3,12 @@ import {
   formatDuration,
   formatPrice,
   formatQuality,
+  formatReferenceRange,
   formatSnapshotAge,
   formatStat,
   formatTimeLeft,
   formatTimeOfDay,
+  formatValuationWarning,
   profileUrl,
   rarityLabel,
 } from './format'
@@ -24,6 +26,50 @@ describe('price 展示', () => {
 
   it('超过 int32 不截断、不用科学计数法', () => {
     expect(formatPrice(5_450_000_001)).toBe('5,450,000,001')
+  })
+})
+
+describe('参考价区间展示', () => {
+  it('用 en-dash 连接两个完整千位分隔数字，不做缩写', () => {
+    expect(formatReferenceRange(120_000_000, 180_000_000)).toBe('120,000,000–180,000,000')
+    expect(formatReferenceRange(950_000, 1_450_000)).toBe('950,000–1,450,000')
+  })
+
+  it('浮点分位四舍五入为整数后再格式化', () => {
+    expect(formatReferenceRange(120_000_000.4, 180_000_000.6)).toBe('120,000,000–180,000,001')
+  })
+
+  it('超过 int32 不截断、不用科学计数法', () => {
+    expect(formatReferenceRange(3_200_000_000, 6_500_000_001)).toBe('3,200,000,000–6,500,000,001')
+  })
+})
+
+describe('参考价告警提示', () => {
+  it('普通档位且无模型告警时返回 null', () => {
+    expect(formatValuationWarning({ primaryTier: 'Yellow', warnings: [] }, 1)).toBeNull()
+    expect(formatValuationWarning({ primaryTier: 'Orange', warnings: [] }, 2)).toBeNull()
+    expect(formatValuationWarning({ primaryTier: 'Red', warnings: [] }, 1)).toBeNull()
+    expect(formatValuationWarning({ primaryTier: null, warnings: [] }, 0)).toBeNull()
+  })
+
+  it('有模型 warnings 时透出告警文案', () => {
+    const msg = 'M-15A4 极深水区(u<-0.40)存在市场天花板，模型中位价可能偏高约 1.5~2 倍'
+    expect(formatValuationWarning({ primaryTier: 'Red', warnings: [msg] }, 1)).toBe(msg)
+  })
+
+  it('Red 双 bonus 分档返回高不确定性提示', () => {
+    const warning = formatValuationWarning({ primaryTier: 'Red', warnings: [] }, 2)
+    expect(warning).not.toBeNull()
+    expect(warning).toContain('Red')
+    expect(warning).toContain('bonus')
+  })
+
+  it('同时命中模型 warnings 与 Red 双 bonus 时合并展示', () => {
+    const msg = 'M-15A4 极深水区(u<-0.40)存在市场天花板，模型中位价可能偏高约 1.5~2 倍'
+    const warning = formatValuationWarning({ primaryTier: 'Red', warnings: [msg] }, 2)
+    expect(warning).toContain(msg)
+    expect(warning).toContain('Red')
+    expect(warning).toContain('；')
   })
 })
 
