@@ -34,6 +34,27 @@ export function formatValuationWarning(
   return parts.length > 0 ? parts.join('；') : null
 }
 
+/** 面板分位：夹取在 [0, 1]，显示为 P + 一位小数（如 P97.3）。 */
+export function formatPanelPercentile(panelPct: number): string {
+  const clamped = Math.min(1, Math.max(0, panelPct))
+  return `P${(clamped * 100).toFixed(1)}`
+}
+
+/**
+ * TTK 降幅：ttkReductionPct = (1 - ttk / ttkWhiteboard) * 100。
+ * 缩短 TTK（> 0）显示 Unicode 负号 −X%；延长 TTK（< 0）显示 +X%；四舍五入为 0 显示 0%。
+ */
+export function formatTtkReduction(ttkReductionPct: number): string {
+  const rounded = Math.round(ttkReductionPct)
+  if (Math.abs(rounded) === 0) return '0%'
+  return rounded > 0 ? `−${rounded}%` : `+${Math.abs(rounded)}%`
+}
+
+/** 标准口径 TTK：保留两位小数 + 「 回合」（如 38.13 回合）。 */
+export function formatStandardTtk(ttk: number): string {
+  return `${ttk.toFixed(2)} 回合`
+}
+
 /** quality：最多两位小数，去掉无意义尾零。 */
 export function formatQuality(quality: number | null): string {
   if (quality === null) return '—'
