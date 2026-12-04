@@ -16,12 +16,33 @@ export interface WeaponValuation {
   ttk: number
   /** ttk / ttk0 - 1，负值表示更快。 */
   ttkDelta: number
+  /** 深水区：主特效 Red 且两条 bonus 同时存在，残差区间极宽（约 0.61x–1.27x）。 */
+  deepWater: boolean
 }
 
 type PercentileTable = readonly (readonly [number, number])[]
 type TierName = 'Yellow' | 'Orange' | 'Red'
 
-export interface ValuationModelModel {
+/** 单条特效槽位；没有 bonus 时 type 为空串、value 为 0。 */
+interface EffectSlot {
+  type: string
+  value: number
+}
+
+/** 面板的 damage / accuracy，均已确认非 null。 */
+interface Panel {
+  damage: number
+  accuracy: number
+}
+
+/** 通过全部资格判定后的条目：型号、面板与两条特效槽位。 */
+interface Eligible {
+  mo: WeaponModel
+  panel: Panel
+  slots: readonly [EffectSlot, EffectSlot]
+}
+
+export interface WeaponModel {
   name: string
   cat: string
   dmP: PercentileTable
@@ -119,7 +140,7 @@ export interface ValuationModel {
   effpct: Record<string, PercentileTable>
   duals: Record<string, number>
   weak: string[]
-  models: ValuationModelModel[]
+  models: WeaponModel[]
   effects: ValuationEffect[]
 }
 
@@ -167,16 +188,14 @@ function tierOf(effects: Map<string, ValuationEffect>, name: string, v: number):
 /** TTK 代理式：对数尺度线性组合。逐字移植自源实现 `ttkOf`。 */
 function ttkOf(
   model: ValuationModel,
-  mo: ValuationModelModel,
-  dmg: number,
-  acc: number,
-  e1: string,
-  b1: number,
-  e2: string,
-  b2: number,
+  mo: WeaponModel,
+  panel: Panel,
+  slots: readonly [EffectSlot, EffectSlot],
   effects: Map<string, ValuationEffect>,
 ): number {
   const P = model.ttk
+  const { damage: dmg, accuracy: acc } = panel
+  const [{ type: e1, value: b1 }, { type: e2, value: b2 }] = slots
   let z =
     P.b0 +
     (P.model[mo.name] || 0) +
@@ -213,19 +232,14 @@ function clamp01(value: number): number {
 
 /** 单条推理主流程。逐字移植自源实现 `estimate`，仅做类型化与命名清理。 */
 function estimate(
-  listing: Listing,
-  damage: number,
-  accuracy: number,
-  e1: string,
-  b1: number,
-  e2: string,
-  b2: number,
+  mo: WeaponModel,
+  panel: Panel,
+  slots: readonly [EffectSlot, EffectSlot],
   model: ValuationModel,
-  models: Map<string, ValuationModelModel>,
   effects: Map<string, ValuationEffect>,
-): WeaponValuation | null {
-  const mo = models.get(listing.name)
-  if (!mo) return null
+): WeaponValuation {
+  const { damage, accuracy } = panel
+  const [{ type: e1, value: b1 }, { type: e2, value: b2 }] = slots
   const coef = model.coef
 
   const pctl = clamp01((valuePercentile(mo.dmP, damage) + valuePercentile(mo.acP, accuracy)) / 2)
@@ -252,8 +266,17 @@ function estimate(
   const q1 = e1Def ? valuePercentile(e1Def.p1, b1) : 0
   const q2 = e2Def ? valuePercentile(e2Def.p2, b2) : 0
 
-  const ttk = ttkOf(model, mo, damage, accuracy, e1, b1, e2, b2, effects)
-  const ttk0 = ttkOf(model, mo, damage, accuracy, '', 0, '', 0, effects)
+  const ttk = ttkOf(model, mo, panel, slots, effects)
+  const ttk0 = ttkOf(
+    model,
+    mo,
+    panel,
+    [
+      { type: '', value: 0 },
+      { type: '', value: 0 },
+    ],
+    effects,
+  )
   const u = mo.ttkM ? Math.log(ttk) - Math.log(mo.ttkM) : 0
 
   let tt = (coef.gu || 0) * u
@@ -340,11 +363,12 @@ function estimate(
     panelPercentile: pctl,
     ttk,
     ttkDelta: ttk / ttk0 - 1,
+    deepWater: tierT === 'Red' && !!e1 && !!e2,
   }
 }
 
 function indexModel(model: ValuationModel): {
-  models: Map<string, ValuationModelModel>
+  models: Map<string, WeaponModel>
   effects: Map<string, ValuationEffect>
 } {
   return {
@@ -354,37 +378,44 @@ function indexModel(model: ValuationModel): {
 }
 
 /**
- * 单条估值。返回 null 的条件（与架构约定一致）：
+ * 资格判定：两个入口共用，避免规则漂移。返回 null 表示不给估值：
  * 非武器、damage/accuracy 缺失、型号未收录、任一 bonus 类型未收录、
  * bonus 超过两条、bonus 数值非有限数。
  */
-export function valuateWeapon(listing: Listing, model: ValuationModel): WeaponValuation | null {
+function eligibilityOf(
+  listing: Listing,
+  models: Map<string, WeaponModel>,
+  effects: Map<string, ValuationEffect>,
+): Eligible | null {
   if (listing.kind !== 'Weapon') return null
-  const damage = listing.stats.damage
-  const accuracy = listing.stats.accuracy
+  const { damage, accuracy } = listing.stats
   if (damage === null || accuracy === null) return null
   if (listing.bonuses.length > 2) return null
 
-  const { models, effects } = indexModel(model)
-  if (!models.has(listing.name)) return null
+  const mo = models.get(listing.name)
+  if (!mo) return null
   for (const bonus of listing.bonuses) {
     if (!effects.has(bonus.type)) return null
     if (!Number.isFinite(bonus.value)) return null
   }
 
   const [first, second] = listing.bonuses
-  return estimate(
-    listing,
-    damage,
-    accuracy,
-    first?.type ?? '',
-    first?.value ?? 0,
-    second?.type ?? '',
-    second?.value ?? 0,
-    model,
-    models,
-    effects,
-  )
+  return {
+    mo,
+    panel: { damage, accuracy },
+    slots: [
+      { type: first?.type ?? '', value: first?.value ?? 0 },
+      { type: second?.type ?? '', value: second?.value ?? 0 },
+    ],
+  }
+}
+
+/** 单条估值。返回 null 的规则见 `eligibilityOf`。 */
+export function valuateWeapon(listing: Listing, model: ValuationModel): WeaponValuation | null {
+  const { models, effects } = indexModel(model)
+  const eligible = eligibilityOf(listing, models, effects)
+  if (!eligible) return null
+  return estimate(eligible.mo, eligible.panel, eligible.slots, model, effects)
 }
 
 /** 批量估值：只为有估值的条目建映射，跳过 null。 */
@@ -395,36 +426,9 @@ export function valuateListings(
   const { models, effects } = indexModel(model)
   const result = new Map<number, WeaponValuation>()
   for (const listing of listings) {
-    if (listing.kind !== 'Weapon') continue
-    const damage = listing.stats.damage
-    const accuracy = listing.stats.accuracy
-    if (damage === null || accuracy === null) continue
-    if (listing.bonuses.length > 2) continue
-    if (!models.has(listing.name)) continue
-
-    let eligible = true
-    for (const bonus of listing.bonuses) {
-      if (!effects.has(bonus.type) || !Number.isFinite(bonus.value)) {
-        eligible = false
-        break
-      }
-    }
+    const eligible = eligibilityOf(listing, models, effects)
     if (!eligible) continue
-
-    const [first, second] = listing.bonuses
-    const value = estimate(
-      listing,
-      damage,
-      accuracy,
-      first?.type ?? '',
-      first?.value ?? 0,
-      second?.type ?? '',
-      second?.value ?? 0,
-      model,
-      models,
-      effects,
-    )
-    if (value) result.set(listing.id, value)
+    result.set(listing.id, estimate(eligible.mo, eligible.panel, eligible.slots, model, effects))
   }
   return result
 }
