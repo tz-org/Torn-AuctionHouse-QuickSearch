@@ -476,8 +476,62 @@ describe('边界与纯函数性', () => {
   })
 })
 
-describe('回归：估值不改变筛选与跳转', () => {
-  it('真实 60 条 fixture 在加入估值前后，matches 与 jumpTargetsOf 输出一致', () => {
+describe('深水区告警', () => {
+  const effects = new Map(model.effects.map((effect) => [effect.name, effect]))
+
+  /** 独立于实现的档位判断：直接读模型给出的 Red 区间。 */
+  function inRedBand(name: string, value: number): boolean {
+    const tiers = effects.get(name)?.tiers
+    return !!(tiers?.red && tiers.red[0] <= value && value <= tiers.red[1])
+  }
+
+  /** 深水区定义：主特效 Red 且两条 bonus 同时存在；此时 tierT 为 Red 的充要条件是任一命中 Red 区间。 */
+  function isDeepWaterRow(row: GoldenRow): boolean {
+    return !!row.e1 && !!row.e2 && (inRedBand(row.e1, row.b1) || inRedBand(row.e2, row.b2))
+  }
+
+  it('金标准里 Red + 双特效行数量大于 0，且都被标记为深水区', () => {
+    const deepRows = rows.filter(isDeepWaterRow)
+    expect(deepRows.length, '金标准应包含 Red + 双特效真实样本').toBeGreaterThan(0)
+
+    for (const row of deepRows) {
+      const value = valuateWeapon(listingFromGolden(row), model)
+      expect(value, `${row.name} #${row.id} 应当有估值`).not.toBeNull()
+      expect(value?.deepWater, `${row.name} #${row.id} 深水区`).toBe(true)
+    }
+  })
+
+  it('非 Red + 双特效组合（含单特效、零 bonus、非 Red 双特效）不标记深水区', () => {
+    const shallowRows = rows.filter((row) => !isDeepWaterRow(row))
+    expect(shallowRows.length).toBeGreaterThan(0)
+
+    for (const row of shallowRows) {
+      const value = valuateWeapon(listingFromGolden(row), model)
+      expect(value, `${row.name} #${row.id} 应当有估值`).not.toBeNull()
+      expect(value?.deepWater, `${row.name} #${row.id} 非深水区`).toBe(false)
+    }
+  })
+
+  it('valuateWeapon 与 valuateListings 对同一输入的 deepWater 一致', () => {
+    const listings = rows.map(listingFromGolden)
+    const batch = valuateListings(listings, model)
+
+    for (const item of listings) {
+      const single = valuateWeapon(item, model)
+      const batched = batch.get(item.id)
+      expect(single, `#${item.id} 单条应有估值`).not.toBeNull()
+      expect(batched, `#${item.id} 批量应有估值`).not.toBeNull()
+      expect(typeof single?.deepWater, `#${item.id} 必须是布尔值`).toBe('boolean')
+      expect(batched?.deepWater, `#${item.id} 深水区一致`).toBe(single?.deepWater)
+    }
+  })
+})
+
+describe('回归：估值计算不修改输入条目', () => {
+  it('估值计算不修改输入条目，筛选与跳转输入保持逐条一致', () => {
+    // 本用例只证明：估值是纯函数，不修改输入条目；同一份输入在估值前后产出的 matches /
+    // jumpTargetsOf 逐条相同。集成路径（估值旁路 Map 不进入 filtered / jumpTargets）由真实
+    // API key 的页面走查覆盖，不在此假装验证。
     const listings = (fixtureRaw as unknown as { listings: Listing[] }).listings
     const now = (fixtureRaw as unknown as { source: { snapshotAt: number } }).source.snapshotAt
 

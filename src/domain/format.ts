@@ -100,8 +100,3 @@ export function formatTtkDelta(delta: number): string {
   const magnitude = Math.abs(pct).toFixed(1).replace(/\.0$/, '')
   return `${sign}${magnitude}%`
 }
-
-/** 模型基线：原样返回日期，前缀由调用处决定。 */
-export function formatModelBaseline(baseline: string): string {
-  return baseline
-}

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   formatDuration,
-  formatModelBaseline,
   formatPanelPercentile,
   formatPrice,
   formatQuality,
@@ -168,11 +167,5 @@ describe('强度展示', () => {
   it('标准口径 TTK：小数位不足时补零，不四舍五入成整数', () => {
     expect(formatTtk(9.5)).toBe('9.50')
     expect(formatTtk(0)).toBe('0.00')
-  })
-})
-
-describe('模型基线', () => {
-  it('原样返回基线日期', () => {
-    expect(formatModelBaseline('2026-11-18')).toBe('2026-11-18')
   })
 })
