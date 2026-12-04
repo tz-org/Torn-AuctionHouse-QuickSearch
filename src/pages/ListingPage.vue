@@ -8,8 +8,10 @@ import { emptyCriteria, matches } from '../domain/filter'
 import {
   formatPrice,
   formatQuality,
+  formatReferenceRange,
   formatStat,
   formatTimeLeft,
+  formatValuationWarning,
   profileUrl,
   rarityLabel,
 } from '../domain/format'
@@ -78,6 +80,17 @@ const valuations = computed<Map<number, WeaponValuation>>(() => {
   if (isArmor.value || !props.valuationModel) return new Map()
   return valuateListings(live.value, props.valuationModel)
 })
+
+const refPriceHeaderTitle = computed(() => {
+  const baseline = props.valuationModel
+    ? `模型基线 ${props.valuationModel.baselineDate}，不含实时通胀校正。`
+    : ''
+  return `参考价：历史成交价中位值与 P25–P75 区间（仅供参考，非权威定价）。${baseline}未覆盖型号、缺少 damage/accuracy 或含模型未收录 bonus 类型时显示 —。`
+})
+
+function valuationWarningOf(listing: Listing, valuation: WeaponValuation): string | null {
+  return formatValuationWarning(valuation, listing.bonuses.length)
+}
 
 /** 命中筛选的全部条目（含已结束）：只跑一次 matches，其余集合都由它派生。 */
 const matchedAll = computed(() => kindListings.value.filter((listing) => matches(listing, criteria.value)))
@@ -170,7 +183,13 @@ function clearFilters() {
         <span class="c-rarity">rarity</span>
         <span class="c-bonuses">bonuses</span>
         <span class="c-quality">quality</span>
-        <span v-if="!isArmor" class="c-ref-price">参考价</span>
+        <span v-if="!isArmor" class="c-ref-price" :title="refPriceHeaderTitle">
+          <span class="th-main">
+            <span>参考价</span>
+            <span v-if="valuationModel" class="th-baseline num">模型基线 {{ valuationModel.baselineDate }}</span>
+          </span>
+          <span class="th-note">未覆盖或未收录 bonus 为 —</span>
+        </span>
         <span class="c-price">price</span>
         <span class="c-bids">bids</span>
         <span class="c-time">剩余</span>
@@ -214,7 +233,18 @@ function clearFilters() {
         <span class="c-quality num">{{ formatQuality(listing.quality) }}</span>
         <span v-if="!isArmor" class="c-ref-price num">
           <template v-if="valuations.get(listing.id)">
-            {{ formatPrice(Math.round(valuations.get(listing.id)!.median)) }}
+            <span class="ref-main">
+              <span
+                v-if="valuationWarningOf(listing, valuations.get(listing.id)!)"
+                class="ref-warn"
+                :title="valuationWarningOf(listing, valuations.get(listing.id)!)!"
+                aria-label="高不确定性提示"
+              >⚠</span>
+              <span>{{ formatPrice(Math.round(valuations.get(listing.id)!.median)) }}</span>
+            </span>
+            <span class="ref-range">
+              {{ formatReferenceRange(valuations.get(listing.id)!.p25, valuations.get(listing.id)!.p75) }}
+            </span>
           </template>
           <span
             v-else-if="valuationStatus === 'loading' && !isExpired(listing, now)"
@@ -355,7 +385,7 @@ function clearFilters() {
 /* ---------- 表格 ---------- */
 
 .table-wrap {
-  --cols: 78px minmax(184px, 1.2fr) 86px 60px 66px 104px minmax(150px, 1fr) 78px 132px 120px 44px 106px 92px minmax(152px, 1fr);
+  --cols: 78px minmax(184px, 1.2fr) 86px 60px 66px 104px minmax(150px, 1fr) 78px 240px 120px 44px 106px 92px minmax(152px, 1fr);
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
@@ -374,7 +404,7 @@ function clearFilters() {
   display: grid;
   grid-template-columns: var(--cols);
   align-items: center;
-  min-width: 1442px;
+  min-width: 1560px;
 }
 
 .table-wrap.is-armor .thead,
@@ -386,12 +416,16 @@ function clearFilters() {
   position: sticky;
   top: 0;
   z-index: 3;
-  height: 34px;
+  height: 40px;
   border-bottom: 1px solid var(--line);
   background: var(--surface);
   color: var(--text-3);
   font-size: 11.5px;
   font-weight: 500;
+}
+
+.table-wrap.is-armor .thead {
+  height: 34px;
 }
 
 .thead > span {
@@ -502,12 +536,78 @@ function clearFilters() {
   color: var(--text);
 }
 
+.thead .c-ref-price {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1.25;
+}
+
+.thead .th-main {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.thead .th-baseline {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+.thead .th-note {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-3);
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
 .c-quality,
-.c-ref-price,
 .c-price {
   text-align: right;
   font-size: 12.5px;
   color: var(--text-2);
+}
+
+.trow .c-ref-price {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1.25;
+  overflow: visible;
+  text-overflow: clip;
+  color: var(--text-2);
+}
+
+.ref-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.ref-warn {
+  font-size: 11px;
+  line-height: 1;
+  color: var(--r-orange);
+  cursor: help;
+}
+
+.ref-range {
+  font-size: 10.5px;
+  color: var(--text-3);
+  white-space: nowrap;
 }
 
 .c-price {

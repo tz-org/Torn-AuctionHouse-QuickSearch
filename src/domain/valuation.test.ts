@@ -284,6 +284,8 @@ describe('跨语言一致性（golden：46 条真实武器）', () => {
       expect(medianRelErr, `#${expected.id} median rel err`).toBeLessThan(1e-6)
       expect(p25RelErr, `#${expected.id} p25 rel err`).toBeLessThan(1e-6)
       expect(p75RelErr, `#${expected.id} p75 rel err`).toBeLessThan(1e-6)
+      expect(actual!.p25, `#${expected.id} p25 < median`).toBeLessThan(actual!.median)
+      expect(actual!.median, `#${expected.id} median < p75`).toBeLessThan(actual!.p75)
       expect(ttkAbsErr, `#${expected.id} ttk abs err`).toBeLessThan(1e-3)
       expect(pctlAbsErr, `#${expected.id} pctl abs err`).toBeLessThan(1e-4)
       expect(actual!.primaryTier, `#${expected.id} tier`).toBe(expected.tier)
