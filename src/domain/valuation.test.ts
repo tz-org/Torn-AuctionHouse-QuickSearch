@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import rawModel from '../../public/valuation-model.v1.json'
+import rawModel from '../../public/data/valuation-2026-11-18.214c1a00.json'
 import { emptyCriteria, matches } from './filter'
 import { jumpTargetsOf } from './jump'
 import { listingsOfKind } from './kind'

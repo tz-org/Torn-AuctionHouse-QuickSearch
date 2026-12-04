@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url'
 const MODEL_VERSION = 1
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
-const DEFAULT_OUTPUT = resolve(__dirname, '..', 'public', `valuation-model.v${MODEL_VERSION}.json`)
+const DEFAULT_OUTPUT_DIR = resolve(__dirname, '..', 'public', 'data')
+const MANIFEST_FILENAME = 'valuation-manifest.json'
 
 function stripModel(raw) {
   return {
@@ -74,20 +75,26 @@ export function exportValuationModel(rawBuffer) {
 }
 
 function main() {
-  const [, , sourceArg, outputArg] = process.argv
+  const [, , sourceArg, outputDirArg] = process.argv
   if (!sourceArg) {
-    console.error('用法: node scripts/export-valuation-model.mjs <source-json> [output-json]')
+    console.error('用法: node scripts/export-valuation-model.mjs <source-json> [output-dir]')
     process.exit(1)
   }
 
   const sourcePath = resolve(sourceArg)
-  const outputPath = outputArg ? resolve(outputArg) : DEFAULT_OUTPUT
+  const outputDir = outputDirArg ? resolve(outputDirArg) : DEFAULT_OUTPUT_DIR
   const rawBuffer = readFileSync(sourcePath)
   const exported = exportValuationModel(rawBuffer)
   const serialized = JSON.stringify(exported)
 
-  mkdirSync(dirname(outputPath), { recursive: true })
-  writeFileSync(outputPath, serialized, 'utf8')
+  const assetFile = `valuation-${exported.baselineDate}.${exported.sourceHash.slice(0, 8)}.json`
+  const assetPath = resolve(outputDir, assetFile)
+  const manifestPath = resolve(outputDir, MANIFEST_FILENAME)
+  const manifest = JSON.stringify({ version: MODEL_VERSION, file: assetFile })
+
+  mkdirSync(outputDir, { recursive: true })
+  writeFileSync(assetPath, serialized, 'utf8')
+  writeFileSync(manifestPath, manifest, 'utf8')
 
   const outHash = createHash('sha256').update(serialized, 'utf8').digest('hex')
   console.log(
@@ -96,7 +103,9 @@ function main() {
         version: exported.version,
         baselineDate: exported.baselineDate,
         sourceHash: exported.sourceHash,
-        outputPath,
+        assetFile,
+        assetPath,
+        manifestPath,
         outputBytes: Buffer.byteLength(serialized, 'utf8'),
         outputHash: outHash,
         models: exported.models.length,

@@ -1,2 +1,5 @@
-/valuation-model.*.json
+/data/valuation-manifest.json
+  Cache-Control: no-cache
+
+/data/valuation-*.json
   Cache-Control: public, max-age=31536000, immutable
