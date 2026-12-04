@@ -124,7 +124,7 @@ export interface WeaponValuation {
   /** TTK 降幅百分比：(1 - ttk / ttkWhiteboard) * 100。 */
   ttkReductionPct: number
   /** 相对型号中位 TTK 的对数位置：ln(ttk) - ln(ttkM)。 */
-  u: number
+  ttkLogDelta: number
   primaryTier: EffectTier | null
   warnings: string[]
 }
@@ -445,19 +445,12 @@ function tierOf(model: ValuationModel, effectName: string, value: number): Effec
   return TIER_KEY_MAP[keys[0]]
 }
 
-/** 标准口径 TTK 代理式。 */
-function ttkOf(
-  model: ValuationModel,
-  mo: WeaponModelEntry,
-  dmg: number,
-  acc: number,
-  e1: string,
-  b1: number,
-  e2: string,
-  b2: number,
-): number {
+type TieredBonus = readonly [name: string, value: number, tier: EffectTier | null]
+
+/** 白板（无 bonus）标准口径对数 TTK。 */
+function baseTtkLog(model: ValuationModel, mo: WeaponModelEntry, dmg: number, acc: number): number {
   const P = model.ttk
-  let z =
+  return (
     P.b0 +
     (P.model[mo.name] ?? 0) +
     P.dmg * dmg +
@@ -465,13 +458,20 @@ function ttkOf(
     P.dmg2 * dmg * dmg +
     P.acc2 * acc * acc +
     P.dac * dmg * acc
-  const lnBase = z
+  )
+}
 
-  const pairs: ReadonlyArray<readonly [string, number]> = [
-    [e1, b1],
-    [e2, b2],
-  ]
-  for (const [e, v] of pairs) {
+/** 标准口径 TTK 代理式：复用已算好的白板对数 TTK 与已判定档位的 bonus 元组。 */
+function ttkFromBase(
+  model: ValuationModel,
+  lnBase: number,
+  b1: TieredBonus,
+  b2: TieredBonus,
+): number {
+  const P = model.ttk
+  let z = lnBase
+
+  for (const [e, v] of [b1, b2]) {
     if (!e) continue
     const c = P.eff[e]
     if (!c) continue
@@ -479,14 +479,16 @@ function ttkOf(
     z += c[0] + c[1] * vn + (c[2] || 0) * vn * vn + (c[3] || 0) * lnBase
   }
 
+  const [e1, v1, t1] = b1
+  const [e2, v2, t2] = b2
   if (e1 && e2) {
-    z += (P.e12 || 0) * (b1 / 100) * (b2 / 100)
+    z += (P.e12 || 0) * (v1 / 100) * (v2 / 100)
     const pk = e1 <= e2 ? `${e1}|${e2}` : `${e2}|${e1}`
     if (P.p12[pk]) z += P.p12[pk]
   }
 
-  const nO = (e1 && tierOf(model, e1, b1) === 'Orange' ? 1 : 0) + (e2 && tierOf(model, e2, b2) === 'Orange' ? 1 : 0)
-  const nR = (e1 && tierOf(model, e1, b1) === 'Red' ? 1 : 0) + (e2 && tierOf(model, e2, b2) === 'Red' ? 1 : 0)
+  const nO = (e1 && t1 === 'Orange' ? 1 : 0) + (e2 && t2 === 'Orange' ? 1 : 0)
+  const nR = (e1 && t1 === 'Red' ? 1 : 0) + (e2 && t2 === 'Red' ? 1 : 0)
   z += nO * (P.eo || 0) + nR * (P.er || 0)
 
   return Math.exp(z)
@@ -541,20 +543,21 @@ export function valuateWeapon(listing: Listing, model: ValuationModel): WeaponVa
   const q1 = eff1 ? valPct(eff1.p1, b1) : 0
   const q2 = eff2 ? valPct(eff2.p2 ?? eff2.p1, b2) : 0
 
-  const ttk = ttkOf(model, mo, damage, accuracy, e1, b1, e2, b2)
-  const ttkWhiteboard = ttkOf(model, mo, damage, accuracy, '', 0, '', 0)
+  const lnBase = baseTtkLog(model, mo, damage, accuracy)
+  const ttkWhiteboard = Math.exp(lnBase)
+  const ttk = ttkFromBase(model, lnBase, [e1, b1, t1], [e2, b2, t2])
   const ttkReductionPct = ttkWhiteboard > 0 ? (1 - ttk / ttkWhiteboard) * 100 : 0
-  const u = mo.ttkM ? Math.log(ttk) - Math.log(mo.ttkM) : 0
+  const ttkLogDelta = mo.ttkM ? Math.log(ttk) - Math.log(mo.ttkM) : 0
 
   const { coef } = model
 
-  let tt = (coef.gu || 0) * u
+  let tt = (coef.gu || 0) * ttkLogDelta
   for (const [k, v] of coef.gh) {
-    tt += v * Math.max(0, -(u + k))
+    tt += v * Math.max(0, -(ttkLogDelta + k))
   }
-  tt += (mo.u || 0) * u
+  tt += (mo.u || 0) * ttkLogDelta
   for (const [k, v] of mo.h) {
-    tt += v * Math.max(0, -(u + k))
+    tt += v * Math.max(0, -(ttkLogDelta + k))
   }
 
   let lp =
@@ -613,7 +616,7 @@ export function valuateWeapon(listing: Listing, model: ValuationModel): WeaponVa
     if (model.weakSet.has(e1) || model.weakSet.has(e2)) {
       lp += coef.wpair || 0
     }
-    if (pctl >= 0.9 && u <= -0.2) {
+    if (pctl >= 0.9 && ttkLogDelta <= -0.2) {
       lp += coef.duallift || 0
     }
   }
@@ -627,7 +630,7 @@ export function valuateWeapon(listing: Listing, model: ValuationModel): WeaponVa
   const p90 = median * Math.exp(seg.p90)
 
   const warnings: string[] = []
-  if (mo.name === 'ArmaLite M-15A4' && tierT === 'Red' && u < -0.4) {
+  if (mo.name === 'ArmaLite M-15A4' && tierT === 'Red' && ttkLogDelta < -0.4) {
     warnings.push(DEEP_WATER_WARNING)
   }
 
@@ -641,7 +644,7 @@ export function valuateWeapon(listing: Listing, model: ValuationModel): WeaponVa
     ttk,
     ttkWhiteboard,
     ttkReductionPct,
-    u,
+    ttkLogDelta,
     primaryTier: tierT,
     warnings,
   }

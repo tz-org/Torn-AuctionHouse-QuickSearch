@@ -78,10 +78,10 @@ const kindListings = computed(() => listingsOfKind(joined.value, props.kind))
 /** 已结束条目默认不显示；倒计时走到 0 时它会自动从列表消失。 */
 const live = computed(() => kindListings.value.filter((listing) => !isExpired(listing, props.now)))
 
-/** 仅对武器页未结束条目计算估值；不参与筛选判定与跳转偏移。 */
+/** 仅对武器页条目计算估值，仅随快照与模型重算（不随每秒倒计时重算）；已结束条目在展示层隐藏估值。 */
 const valuations = computed<Map<number, WeaponValuation>>(() => {
   if (isArmor.value || !props.valuationModel) return new Map()
-  return valuateListings(live.value, props.valuationModel)
+  return valuateListings(kindListings.value, props.valuationModel)
 })
 
 const refPriceHeaderTitle = computed(() => {
@@ -94,10 +94,6 @@ const refPriceHeaderTitle = computed(() => {
 const STRENGTH_HEADER_TITLE =
   '强度（参考）：主行为面板分位 · TTK 降幅（相对本型号白板），副行为标准口径 TTK。标准口径假设：双方 1B 属性、基础 HP 9,000、全套 Marauder Q50、配件与子弹按固定规则。仅供参考，并非具体玩家的实际回合数。'
 
-function valuationWarningOf(listing: Listing, valuation: WeaponValuation): string | null {
-  return formatValuationWarning(valuation, listing.bonuses.length)
-}
-
 /** 命中筛选的全部条目（含已结束）：只跑一次 matches，其余集合都由它派生。 */
 const matchedAll = computed(() => kindListings.value.filter((listing) => matches(listing, criteria.value)))
 
@@ -108,6 +104,17 @@ const visible = computed(() => sortByEndTime(showExpired.value ? matchedAll.valu
 
 /** 跳转偏移只数本类别未结束条目：与筛选条件、「显示已结束」开关都无关。 */
 const jumpTargets = computed(() => jumpTargetsOf(kindListings.value, props.now))
+
+/** 展平每行展示所需的派生字段，避免模板里对同一 listing 重复查 Map。 */
+const visibleRows = computed(() =>
+  visible.value.map((listing) => {
+    const expired = isExpired(listing, props.now)
+    const valuation = expired ? undefined : valuations.value.get(listing.id)
+    const warning = valuation ? formatValuationWarning(valuation.warnings) : null
+    const jumpTarget = jumpTargets.value.get(listing.id)
+    return { listing, expired, valuation, warning, jumpTarget }
+  }),
+)
 
 /** 名称候选来自本类别在快照中出现过的全部条目（含已结束），到期后仍能取消已选值。 */
 const nameOptions = computed(() => candidateNames(kindListings.value))
@@ -200,7 +207,7 @@ function clearFilters() {
           <span class="th-main">
             <span>强度（参考）</span>
           </span>
-          <span class="th-note">标准口径 TTK</span>
+          <span class="th-note">标准口径 TTK · 1B属性/9k HP/Marauder Q50</span>
         </span>
         <span class="c-price">price</span>
         <span class="c-bids">bids</span>
@@ -210,73 +217,73 @@ function clearFilters() {
       </div>
 
       <div
-        v-for="listing in visible"
-        :key="listing.id"
+        v-for="row in visibleRows"
+        :key="row.listing.id"
         class="trow"
-        :class="[`r-${listing.rarity ?? 'none'}`, { 'is-expired': isExpired(listing, now) }]"
-        @click="onRowClick(listing, $event)"
+        :class="[`r-${row.listing.rarity ?? 'none'}`, { 'is-expired': row.expired }]"
+        @click="onRowClick(row.listing, $event)"
       >
-        <span class="c-id num">#{{ listing.id }}</span>
+        <span class="c-id num">#{{ row.listing.id }}</span>
         <span class="c-item">
-          <span class="name">{{ listing.name }}</span>
-          <i v-if="listing.subType" class="sub num">{{ listing.subType }}</i>
+          <span class="name">{{ row.listing.name }}</span>
+          <i v-if="row.listing.subType" class="sub num">{{ row.listing.subType }}</i>
         </span>
-        <span v-if="!isArmor" class="c-slot num">{{ listing.slot ?? '—' }}</span>
-        <span v-if="isArmor" class="c-combat num">{{ formatStat(listing.stats.armor) }}</span>
+        <span v-if="!isArmor" class="c-slot num">{{ row.listing.slot ?? '—' }}</span>
+        <span v-if="isArmor" class="c-combat num">{{ formatStat(row.listing.stats.armor) }}</span>
         <template v-else>
-          <span class="c-combat num">{{ formatStat(listing.stats.damage) }}</span>
-          <span class="c-combat num">{{ formatStat(listing.stats.accuracy) }}</span>
+          <span class="c-combat num">{{ formatStat(row.listing.stats.damage) }}</span>
+          <span class="c-combat num">{{ formatStat(row.listing.stats.accuracy) }}</span>
         </template>
         <span class="c-rarity">
-          <span class="rarity-pill" :class="`r-${listing.rarity ?? 'none'}`">
+          <span class="rarity-pill" :class="`r-${row.listing.rarity ?? 'none'}`">
             <i class="dot" />
-            {{ rarityLabel(listing.rarity) }}
+            {{ rarityLabel(row.listing.rarity) }}
           </span>
         </span>
         <span class="c-bonuses">
-          <template v-if="listing.bonuses.length">
-            <span v-for="bonus in listing.bonuses" :key="bonus.type" class="bonus">
+          <template v-if="row.listing.bonuses.length">
+            <span v-for="bonus in row.listing.bonuses" :key="bonus.type" class="bonus">
               <span class="b-type-name">{{ bonus.type }}</span>
               <b class="num">{{ bonus.value }}</b>
             </span>
           </template>
           <span v-else class="muted">无</span>
         </span>
-        <span class="c-quality num">{{ formatQuality(listing.quality) }}</span>
+        <span class="c-quality num">{{ formatQuality(row.listing.quality) }}</span>
         <span v-if="!isArmor" class="c-ref-price num">
-          <template v-if="valuations.get(listing.id)">
+          <template v-if="row.valuation">
             <span class="ref-main">
               <span
-                v-if="valuationWarningOf(listing, valuations.get(listing.id)!)"
+                v-if="row.warning"
                 class="ref-warn"
-                :title="valuationWarningOf(listing, valuations.get(listing.id)!)!"
+                :title="row.warning"
                 aria-label="高不确定性提示"
               >⚠</span>
-              <span>{{ formatPrice(Math.round(valuations.get(listing.id)!.median)) }}</span>
+              <span>{{ formatPrice(Math.round(row.valuation.median)) }}</span>
             </span>
             <span class="ref-range">
-              {{ formatReferenceRange(valuations.get(listing.id)!.p25, valuations.get(listing.id)!.p75) }}
+              {{ formatReferenceRange(row.valuation.p25, row.valuation.p75) }}
             </span>
           </template>
           <span
-            v-else-if="valuationStatus === 'loading' && !isExpired(listing, now)"
+            v-else-if="valuationStatus === 'loading' && !row.expired"
             class="ref-skeleton"
             aria-label="参考价加载中"
           />
           <span v-else class="muted">—</span>
         </span>
         <span v-if="!isArmor" class="c-strength num">
-          <template v-if="valuations.get(listing.id)">
+          <template v-if="row.valuation">
             <span class="strength-main">
-              {{ formatPanelPercentile(valuations.get(listing.id)!.panelPct) }} ·
-              {{ formatTtkReduction(valuations.get(listing.id)!.ttkReductionPct) }}
+              {{ formatPanelPercentile(row.valuation.panelPct) }} ·
+              {{ formatTtkReduction(row.valuation.ttkReductionPct) }}
             </span>
             <span class="strength-ttk">
-              {{ formatStandardTtk(valuations.get(listing.id)!.ttk) }}
+              {{ formatStandardTtk(row.valuation.ttk) }}
             </span>
           </template>
           <span
-            v-else-if="valuationStatus === 'loading' && !isExpired(listing, now)"
+            v-else-if="valuationStatus === 'loading' && !row.expired"
             class="strength-skeleton"
             aria-label="强度加载中"
           >
@@ -285,23 +292,23 @@ function clearFilters() {
           </span>
           <span v-else class="muted">—</span>
         </span>
-        <span class="c-price num">{{ formatPrice(listing.price) }}</span>
-        <span class="c-bids num">{{ listing.bids }}</span>
+        <span class="c-price num">{{ formatPrice(row.listing.price) }}</span>
+        <span class="c-bids num">{{ row.listing.bids }}</span>
         <span class="c-time">
-          <span class="time-badge num" :class="{ 'is-soon': isSoon(listing) }">
-            {{ formatTimeLeft(listing.endTime, now) }}
+          <span class="time-badge num" :class="{ 'is-soon': isSoon(row.listing) }">
+            {{ formatTimeLeft(row.listing.endTime, now) }}
           </span>
         </span>
         <span class="c-jump">
           <a
-            v-if="jumpTargets.get(listing.id)"
+            v-if="row.jumpTarget"
             class="jump-link num"
-            :href="jumpTargets.get(listing.id)?.url"
+            :href="row.jumpTarget.url"
             target="_blank"
             rel="noopener noreferrer"
-            :title="`在游戏内打开${kindLabel}拍卖行第 ${jumpTargets.get(listing.id)?.page} 页`"
+            :title="`在游戏内打开${kindLabel}拍卖行第 ${row.jumpTarget.page} 页`"
           >
-            第 {{ jumpTargets.get(listing.id)?.page }} 页
+            第 {{ row.jumpTarget.page }} 页
           </a>
           <span v-else class="muted" title="已结束，没有可跳转的位置">—</span>
         </span>
@@ -310,25 +317,25 @@ function clearFilters() {
             <i class="role">卖家</i>
             <a
               class="who link-quiet"
-              :href="profileUrl(listing.seller.id)"
+              :href="profileUrl(row.listing.seller.id)"
               target="_blank"
               rel="noopener noreferrer"
-              :title="`打开 ${listing.seller.name} 的个人主页`"
+              :title="`打开 ${row.listing.seller.name} 的个人主页`"
             >
-              {{ listing.seller.name }}
+              {{ row.listing.seller.name }}
             </a>
           </span>
           <span class="trader">
             <i class="role">最高出价人</i>
             <a
-              v-if="listing.buyer"
+              v-if="row.listing.buyer"
               class="who link-quiet"
-              :href="profileUrl(listing.buyer.id)"
+              :href="profileUrl(row.listing.buyer.id)"
               target="_blank"
               rel="noopener noreferrer"
-              :title="`打开 ${listing.buyer.name} 的个人主页`"
+              :title="`打开 ${row.listing.buyer.name} 的个人主页`"
             >
-              {{ listing.buyer.name }}
+              {{ row.listing.buyer.name }}
             </a>
             <span v-else class="who who-none">暂无出价</span>
           </span>
@@ -417,7 +424,7 @@ function clearFilters() {
 /* ---------- 表格 ---------- */
 
 .table-wrap {
-  --cols: 78px minmax(184px, 1.2fr) 86px 60px 66px 104px minmax(150px, 1fr) 78px 240px 132px 120px 44px 106px 92px minmax(152px, 1fr);
+  --cols: 78px minmax(184px, 1.2fr) 86px 60px 66px 104px minmax(150px, 1fr) 78px 240px 216px 120px 44px 106px 92px minmax(152px, 1fr);
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
@@ -436,7 +443,7 @@ function clearFilters() {
   display: grid;
   grid-template-columns: var(--cols);
   align-items: center;
-  min-width: 1692px;
+  min-width: 1776px;
 }
 
 .table-wrap.is-armor .thead,
@@ -448,7 +455,8 @@ function clearFilters() {
   position: sticky;
   top: 0;
   z-index: 3;
-  height: 40px;
+  min-height: 44px;
+  padding: 4px 0;
   border-bottom: 1px solid var(--line);
   background: var(--surface);
   color: var(--text-3);
@@ -457,7 +465,9 @@ function clearFilters() {
 }
 
 .table-wrap.is-armor .thead {
+  min-height: 34px;
   height: 34px;
+  padding: 0;
 }
 
 .thead > span {
@@ -601,6 +611,11 @@ function clearFilters() {
   color: var(--text-3);
   opacity: 0.85;
   white-space: nowrap;
+}
+
+.thead .c-strength .th-note {
+  white-space: normal;
+  text-align: right;
 }
 
 .c-quality,

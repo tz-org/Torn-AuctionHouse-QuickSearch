@@ -20,13 +20,13 @@ describe('估值模型资产加载与校验', () => {
     expect(valuationModelUrl('/ah')).toBe('/ah/valuation-model.v1.json')
   })
 
-  it('正常响应解析为 ValuationModel', async () => {
+  it('正常响应解析为 ValuationModel，并启用长期缓存策略 force-cache', async () => {
     const fetchMock = vi.fn(async () => jsonResponse(validPayload))
     const loader = createValuationModelLoader(fetchMock as unknown as typeof fetch, '/valuation-model.v1.json')
 
     const model = await loader.fetchValuationModel()
 
-    expect(fetchMock).toHaveBeenCalledWith('/valuation-model.v1.json')
+    expect(fetchMock).toHaveBeenCalledWith('/valuation-model.v1.json', { cache: 'force-cache' })
     expect(model.version).toBe(1)
     expect(model.baselineDate).toBe('2026-11-18')
     expect(model.modelsByName.size).toBe(101)

@@ -1,6 +1,5 @@
 // 展示函数：无副作用，页面与测试共用。数值精度规则集中在这里。
 import type { Rarity } from './types'
-import type { EffectTier } from './valuation'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -19,19 +18,9 @@ export function formatReferenceRange(p25: number, p75: number): string {
   return `${formatPrice(Math.round(p25))}–${formatPrice(Math.round(p75))}`
 }
 
-const RED_DUAL_UNCERTAINTY_WARNING =
-  'Red 双 bonus 分档不确定性较高（P25–P75 跨度 0.61x–1.27x），参考价仅供粗略参考'
-
-/** 汇总参考价告警文案：模型 warnings 与 Red + 双 bonus 高不确定性分档均需提示。 */
-export function formatValuationWarning(
-  valuation: { primaryTier: EffectTier | null; warnings: readonly string[] },
-  bonusCount: number,
-): string | null {
-  const parts = [...valuation.warnings]
-  if (valuation.primaryTier === 'Red' && bonusCount >= 2) {
-    parts.push(RED_DUAL_UNCERTAINTY_WARNING)
-  }
-  return parts.length > 0 ? parts.join('；') : null
+/** 汇总模型返回的参考价告警文案；无告警返回 null。 */
+export function formatValuationWarning(warnings: readonly string[]): string | null {
+  return warnings.length > 0 ? warnings.join('；') : null
 }
 
 /** 面板分位：夹取在 [0, 1]，显示为 P + 一位小数（如 P97.3）。 */
