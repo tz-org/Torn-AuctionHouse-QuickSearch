@@ -38,6 +38,22 @@ describe('估值模型状态（useValuationModel）', () => {
     expect(state.error.value?.kind).toBe('network')
   })
 
+  it('加载失败后保持 error 状态，后续快照刷新再次调用 load 不重复请求', async () => {
+    const fetchValuationModel = vi.fn(async () => {
+      throw new ValuationModelError('unsupported-version')
+    })
+    const state = useValuationModel({ fetchValuationModel })
+
+    await state.load()
+    await state.load()
+    await state.load()
+
+    expect(fetchValuationModel).toHaveBeenCalledTimes(1)
+    expect(state.status.value).toBe('error')
+    expect(state.model.value).toBeNull()
+    expect(state.error.value?.kind).toBe('unsupported-version')
+  })
+
   it('加载进行中不重复触发并发请求', async () => {
     let release: (value: ValuationModel) => void = () => {}
     const pending = new Promise<ValuationModel>((resolve) => {

@@ -59,6 +59,58 @@ describe('估值模型解析与前置条件', () => {
     expect(parseValuationModel(null)).toBeNull()
   })
 
+  it('空分位表、非有限数、缺必需字段或嵌套结构损坏时拒绝整个模型资产', () => {
+    const clone = () => structuredClone(rawModel) as Record<string, any>
+
+    const emptyDmP = clone()
+    emptyDmP.models[0].dmP = []
+    expect(validateValuationModelPayload(emptyDmP)).toEqual({ ok: false, reason: 'invalid-format' })
+
+    const emptyAcP = clone()
+    emptyAcP.models[0].acP = []
+    expect(validateValuationModelPayload(emptyAcP)).toEqual({ ok: false, reason: 'invalid-format' })
+
+    const badDmPPair = clone()
+    badDmPPair.models[0].dmP = [[40, Number.NaN]]
+    expect(validateValuationModelPayload(badDmPPair)).toEqual({ ok: false, reason: 'invalid-format' })
+
+    const nonPositiveTtkM = clone()
+    nonPositiveTtkM.models[0].ttkM = 0
+    expect(validateValuationModelPayload(nonPositiveTtkM)).toEqual({ ok: false, reason: 'invalid-format' })
+
+    const missingCoefField = clone()
+    delete missingCoefField.coef.pctl
+    expect(validateValuationModelPayload(missingCoefField)).toEqual({ ok: false, reason: 'invalid-format' })
+
+    const nonFiniteCoef = clone()
+    nonFiniteCoef.coef.orap = Number.POSITIVE_INFINITY
+    expect(validateValuationModelPayload(nonFiniteCoef)).toEqual({ ok: false, reason: 'invalid-format' })
+
+    const missingTtkField = clone()
+    delete missingTtkField.ttk.dmg
+    expect(validateValuationModelPayload(missingTtkField)).toEqual({ ok: false, reason: 'invalid-format' })
+
+    const badResidSeg = clone()
+    badResidSeg.residSeg['Yellow|0'] = { p10: -0.2, p25: -0.1 }
+    expect(validateValuationModelPayload(badResidSeg)).toEqual({ ok: false, reason: 'invalid-format' })
+
+    const badDuals = clone()
+    badDuals.duals['Plunder+Quicken'] = 'oops'
+    expect(validateValuationModelPayload(badDuals)).toEqual({ ok: false, reason: 'invalid-format' })
+
+    const emptyEffectP1 = clone()
+    emptyEffectP1.effects[0].p1 = []
+    expect(validateValuationModelPayload(emptyEffectP1)).toEqual({ ok: false, reason: 'invalid-format' })
+
+    const badEffectTiers = clone()
+    badEffectTiers.effects[0].tiers = { yellow: ['bad', 70] }
+    expect(validateValuationModelPayload(badEffectTiers)).toEqual({ ok: false, reason: 'invalid-format' })
+
+    const emptyEffpct = clone()
+    emptyEffpct.effpct[Object.keys(emptyEffpct.effpct)[0]] = []
+    expect(validateValuationModelPayload(emptyEffpct)).toEqual({ ok: false, reason: 'invalid-format' })
+  })
+
   it('未覆盖型号（含大小写/空格不精确匹配）返回 null', () => {
     expect(valuateWeapon(makeListing({ name: 'Nonexistent Blade' }), model)).toBeNull()
     expect(valuateWeapon(makeListing({ name: 'axe' }), model)).toBeNull()
@@ -88,6 +140,58 @@ describe('估值模型解析与前置条件', () => {
       ],
     })
     expect(valuateWeapon(listing, model)).toBeNull()
+    expect(valuateWeapon(makeListing({ bonuses: [{ type: 'UnknownBonus', value: 10 }] }), model)).toBeNull()
+    expect(
+      valuateWeapon(
+        makeListing({
+          bonuses: [
+            { type: 'UnknownBonus', value: 10 },
+            { type: 'Plunder', value: 22 },
+          ],
+        }),
+        model,
+      ),
+    ).toBeNull()
+  })
+
+  it('valuateListings 严格剔除缺面板、未覆盖型号或含未收录 bonus 的条目，且模型为 null 时返回空表', () => {
+    const valid = makeListing({ id: 10 })
+    const unknownBonus = makeListing({
+      id: 11,
+      bonuses: [
+        { type: 'Plunder', value: 22 },
+        { type: 'NotInModel', value: 15 },
+      ],
+    })
+    const nullDamage = makeListing({ id: 12, stats: { damage: null, accuracy: 55.78, armor: null } })
+    const nullAccuracy = makeListing({ id: 13, stats: { damage: 40.81, accuracy: null, armor: null } })
+    const uncoveredModel = makeListing({ id: 14, name: 'Unknown Weapon' })
+
+    const batch = [valid, unknownBonus, nullDamage, nullAccuracy, uncoveredModel]
+    const result = valuateListings(batch, model)
+
+    expect([...result.keys()]).toEqual([10])
+    expect(result.has(11)).toBe(false)
+    expect(result.has(12)).toBe(false)
+    expect(result.has(13)).toBe(false)
+    expect(result.has(14)).toBe(false)
+
+    expect(valuateListings(batch, null).size).toBe(0)
+  })
+
+  it('部分档位键缺失或 tiers 为 null 的特效不会崩溃', () => {
+    // Backstab 仅含 orange/yellow，Smurf 仅含 red/orange，Blindfire 的 tiers 为 null
+    const partialTierLow = valuateWeapon(makeListing({ bonuses: [{ type: 'Backstab', value: 1 }] }), model)
+    const partialTierHigh = valuateWeapon(makeListing({ bonuses: [{ type: 'Smurf', value: 999 }] }), model)
+    const nullTiers = valuateWeapon(makeListing({ bonuses: [{ type: 'Blindfire', value: 10 }] }), model)
+
+    expect(partialTierLow).not.toBeNull()
+    expect(partialTierLow!.median).toBeGreaterThan(0)
+    expect(partialTierHigh).not.toBeNull()
+    expect(partialTierHigh!.median).toBeGreaterThan(0)
+    expect(nullTiers).not.toBeNull()
+    expect(nullTiers!.primaryTier).toBeNull()
+    expect(nullTiers!.median).toBeGreaterThan(0)
   })
 })
 

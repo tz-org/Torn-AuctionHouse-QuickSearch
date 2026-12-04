@@ -32,11 +32,34 @@ describe('估值模型资产加载与校验', () => {
     expect(model.modelsByName.size).toBe(101)
   })
 
-  it('结构缺字段抛出 invalid-format 错误', async () => {
-    const fetchMock = vi.fn(async () => jsonResponse({ version: 1, baselineDate: '2026-11-18' }))
-    const loader = createValuationModelLoader(fetchMock as unknown as typeof fetch)
+  it('结构缺字段、空分位表或非法 JSON 抛出 invalid-format 错误', async () => {
+    const missingFieldsFetch = vi.fn(async () => jsonResponse({ version: 1, baselineDate: '2026-11-18' }))
+    const missingFieldsLoader = createValuationModelLoader(missingFieldsFetch as unknown as typeof fetch)
 
-    await expect(loader.fetchValuationModel()).rejects.toMatchObject({
+    await expect(missingFieldsLoader.fetchValuationModel()).rejects.toMatchObject({
+      name: 'ValuationModelError',
+      kind: 'invalid-format',
+    })
+
+    const withEmptyDmP = {
+      ...(validPayload as Record<string, unknown>),
+      models: [
+        { ...(validPayload.models[0] as Record<string, unknown>), dmP: [] },
+        ...validPayload.models.slice(1),
+      ],
+    }
+    const emptyQuantileFetch = vi.fn(async () => jsonResponse(withEmptyDmP))
+    const emptyQuantileLoader = createValuationModelLoader(emptyQuantileFetch as unknown as typeof fetch)
+
+    await expect(emptyQuantileLoader.fetchValuationModel()).rejects.toMatchObject({
+      name: 'ValuationModelError',
+      kind: 'invalid-format',
+    })
+
+    const corruptJsonFetch = vi.fn(async () => new Response('{not valid json', { status: 200 }))
+    const corruptJsonLoader = createValuationModelLoader(corruptJsonFetch as unknown as typeof fetch)
+
+    await expect(corruptJsonLoader.fetchValuationModel()).rejects.toMatchObject({
       name: 'ValuationModelError',
       kind: 'invalid-format',
     })

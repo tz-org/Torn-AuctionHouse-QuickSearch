@@ -14,7 +14,7 @@ export interface ValuationModelState {
   status: Ref<ValuationModelStatus>
   loading: ComputedRef<boolean>
   error: Ref<ValuationModelError | null>
-  /** 幂等加载：已加载或加载中时直接返回，不重复拉取。 */
+  /** 幂等加载：仅在 idle 时拉取一次；加载中、已就绪或已失败后均不再重复请求。 */
   load: () => Promise<void>
 }
 
@@ -28,7 +28,7 @@ export function useValuationModel(
   const loading = computed(() => status.value === 'loading')
 
   async function load(): Promise<void> {
-    if (status.value === 'loading' || status.value === 'ready') return
+    if (status.value !== 'idle') return
 
     status.value = 'loading'
     error.value = null
