@@ -216,10 +216,11 @@ describe('边界与特殊场景', () => {
     expect(high!.panelPct).toBeLessThanOrEqual(1)
   })
 
-  it('双 bonus 且次特效档位高于主特效时主特效判定正确', () => {
+  it('双 bonus 且次特效档位高于主特效时按 Yellow < Orange < Red 判定主档位，且不受 rarity 字段影响', () => {
     // 第一条 Execute 16（Yellow），第二条 Deadeye 65（Orange），应判定主特效为 Orange
     const listing = makeListing({
       name: 'ArmaLite M-15A4',
+      rarity: 'yellow',
       stats: { damage: 75.5, accuracy: 64.2, armor: null },
       bonuses: [
         { type: 'Execute', value: 16 },
@@ -228,6 +229,7 @@ describe('边界与特殊场景', () => {
     })
     const reversed = makeListing({
       ...listing,
+      rarity: 'red',
       bonuses: [listing.bonuses[1], listing.bonuses[0]],
     })
     const res = valuateWeapon(listing, model)
@@ -235,6 +237,70 @@ describe('边界与特殊场景', () => {
     expect(res).not.toBeNull()
     expect(res!.primaryTier).toBe('Orange')
     expect(resReversed!.primaryTier).toBe('Orange')
+    expect(res!.median).toBeCloseTo(resReversed!.median, 6)
+
+    // 第一条 Orange（Deadeye 65），第二条 Red（Powerful 45），应判定主特效为 Red
+    const orangeRed = makeListing({
+      name: 'ArmaLite M-15A4',
+      rarity: 'orange',
+      stats: { damage: 75.5, accuracy: 64.2, armor: null },
+      bonuses: [
+        { type: 'Deadeye', value: 65 },
+        { type: 'Powerful', value: 45 },
+      ],
+    })
+    const resOrangeRed = valuateWeapon(orangeRed, model)
+    expect(resOrangeRed).not.toBeNull()
+    expect(resOrangeRed!.primaryTier).toBe('Red')
+  })
+
+  it('主特效经验分位超过 94% 时触发向上档平滑跃迁，94% 及以下不触发', () => {
+    // Achilles 的 Orange 区间为 [76, 110]：92 对应经验分位 ~93.59%（不跃迁），110 对应 ~97.86%（向 Red 跃迁）
+    const noJumpRaw = structuredClone(rawModel) as Record<string, any>
+    noJumpRaw.effpct.Achilles = noJumpRaw.effpct.Achilles.map(([v, p]: [number, number]) => [v, Math.min(p, 0.94)])
+    const noJumpModel = parseValuationModel(noJumpRaw) as ValuationModel
+
+    const below94 = makeListing({
+      name: 'ArmaLite M-15A4',
+      stats: { damage: 75.5, accuracy: 64.2, armor: null },
+      bonuses: [{ type: 'Achilles', value: 92 }],
+    })
+    const above94 = makeListing({
+      name: 'ArmaLite M-15A4',
+      stats: { damage: 75.5, accuracy: 64.2, armor: null },
+      bonuses: [{ type: 'Achilles', value: 110 }],
+    })
+
+    const resBelow = valuateWeapon(below94, model)!
+    const resBelowNoJump = valuateWeapon(below94, noJumpModel)!
+    expect(resBelow.primaryTier).toBe('Orange')
+    expect(resBelow.median).toBe(resBelowNoJump.median)
+
+    const resAbove = valuateWeapon(above94, model)!
+    const resAboveNoJump = valuateWeapon(above94, noJumpModel)!
+    expect(resAbove.primaryTier).toBe('Orange')
+    expect(resAbove.median).toBeGreaterThan(resAboveNoJump.median)
+  })
+
+  it('同型号武器 damage 或 accuracy 递增时，面板分位单调不减且跨越分位点时严格递增', () => {
+    const base = { name: 'ArmaLite M-15A4', bonuses: [{ type: 'Plunder', value: 22 }] }
+    const dmgLevels = [71.0, 74.0, 77.0, 80.0]
+    const dmgPcts = dmgLevels.map(
+      (damage) => valuateWeapon(makeListing({ ...base, stats: { damage, accuracy: 62.0, armor: null } }), model)!.panelPct,
+    )
+    for (let i = 1; i < dmgPcts.length; i++) {
+      expect(dmgPcts[i]).toBeGreaterThanOrEqual(dmgPcts[i - 1])
+    }
+    expect(dmgPcts[dmgPcts.length - 1]).toBeGreaterThan(dmgPcts[0])
+
+    const accLevels = [59.0, 62.0, 65.0, 68.0]
+    const accPcts = accLevels.map(
+      (accuracy) => valuateWeapon(makeListing({ ...base, stats: { damage: 75.0, accuracy, armor: null } }), model)!.panelPct,
+    )
+    for (let i = 1; i < accPcts.length; i++) {
+      expect(accPcts[i]).toBeGreaterThanOrEqual(accPcts[i - 1])
+    }
+    expect(accPcts[accPcts.length - 1]).toBeGreaterThan(accPcts[0])
   })
 
   it('ArmaLite M-15A4 红装且 u < -0.40 触发极深水区告警', () => {

@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
   formatDuration,
+  formatPanelPercentile,
   formatPrice,
   formatQuality,
   formatReferenceRange,
   formatSnapshotAge,
+  formatStandardTtk,
   formatStat,
   formatTimeLeft,
   formatTimeOfDay,
+  formatTtkReduction,
   formatValuationWarning,
   profileUrl,
   rarityLabel,
@@ -70,6 +73,53 @@ describe('参考价告警提示', () => {
     expect(warning).toContain(msg)
     expect(warning).toContain('Red')
     expect(warning).toContain('；')
+  })
+})
+
+describe('面板分位展示', () => {
+  it('格式化为 P + 一位小数', () => {
+    expect(formatPanelPercentile(0.973)).toBe('P97.3')
+    expect(formatPanelPercentile(0.5)).toBe('P50.0')
+    expect(formatPanelPercentile(0.0456)).toBe('P4.6')
+  })
+
+  it('边界 0 与 1 以及越界输入夹取在 [0, 1]', () => {
+    expect(formatPanelPercentile(0)).toBe('P0.0')
+    expect(formatPanelPercentile(1)).toBe('P100.0')
+    expect(formatPanelPercentile(-0.2)).toBe('P0.0')
+    expect(formatPanelPercentile(1.5)).toBe('P100.0')
+  })
+})
+
+describe('TTK 降幅展示', () => {
+  it('缩短 TTK（正降幅）显示为 Unicode 负号 −X%', () => {
+    expect(formatTtkReduction(32)).toBe('−32%')
+    expect(formatTtkReduction(32.4)).toBe('−32%')
+    expect(formatTtkReduction(32.6)).toBe('−33%')
+    expect(formatTtkReduction(0.6)).toBe('−1%')
+  })
+
+  it('无变化或四舍五入为 0 时统一显示 0%，不出现 −0% 或 +0%', () => {
+    expect(formatTtkReduction(0)).toBe('0%')
+    expect(formatTtkReduction(-0)).toBe('0%')
+    expect(formatTtkReduction(0.4)).toBe('0%')
+    expect(formatTtkReduction(-0.4)).toBe('0%')
+  })
+
+  it('bonus 组合反而延长 TTK（负降幅）时显示 +X%，不是 −X%', () => {
+    expect(formatTtkReduction(-5)).toBe('+5%')
+    expect(formatTtkReduction(-5.2)).toBe('+5%')
+    expect(formatTtkReduction(-5.8)).toBe('+6%')
+    expect(formatTtkReduction(-0.6)).toBe('+1%')
+  })
+})
+
+describe('标准口径 TTK 展示', () => {
+  it('保留两位小数并带单位「回合」', () => {
+    expect(formatStandardTtk(38.13)).toBe('38.13 回合')
+    expect(formatStandardTtk(12)).toBe('12.00 回合')
+    expect(formatStandardTtk(25.4)).toBe('25.40 回合')
+    expect(formatStandardTtk(38.136)).toBe('38.14 回合')
   })
 })
 

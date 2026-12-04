@@ -6,11 +6,14 @@ import { applyCatalog, type Catalog } from '../domain/catalog'
 import { candidateBonusTypes, candidateNames } from '../domain/candidates'
 import { emptyCriteria, matches } from '../domain/filter'
 import {
+  formatPanelPercentile,
   formatPrice,
   formatQuality,
   formatReferenceRange,
+  formatStandardTtk,
   formatStat,
   formatTimeLeft,
+  formatTtkReduction,
   formatValuationWarning,
   profileUrl,
   rarityLabel,
@@ -87,6 +90,9 @@ const refPriceHeaderTitle = computed(() => {
     : ''
   return `参考价：历史成交价中位值与 P25–P75 区间（仅供参考，非权威定价）。${baseline}未覆盖型号、缺少 damage/accuracy 或含模型未收录 bonus 类型时显示 —。`
 })
+
+const STRENGTH_HEADER_TITLE =
+  '强度（参考）：主行为面板分位 · TTK 降幅（相对本型号白板），副行为标准口径 TTK。标准口径假设：双方 1B 属性、基础 HP 9,000、全套 Marauder Q50、配件与子弹按固定规则。仅供参考，并非具体玩家的实际回合数。'
 
 function valuationWarningOf(listing: Listing, valuation: WeaponValuation): string | null {
   return formatValuationWarning(valuation, listing.bonuses.length)
@@ -190,6 +196,12 @@ function clearFilters() {
           </span>
           <span class="th-note">未覆盖或未收录 bonus 为 —</span>
         </span>
+        <span v-if="!isArmor" class="c-strength" :title="STRENGTH_HEADER_TITLE">
+          <span class="th-main">
+            <span>强度（参考）</span>
+          </span>
+          <span class="th-note">标准口径 TTK</span>
+        </span>
         <span class="c-price">price</span>
         <span class="c-bids">bids</span>
         <span class="c-time">剩余</span>
@@ -251,6 +263,26 @@ function clearFilters() {
             class="ref-skeleton"
             aria-label="参考价加载中"
           />
+          <span v-else class="muted">—</span>
+        </span>
+        <span v-if="!isArmor" class="c-strength num">
+          <template v-if="valuations.get(listing.id)">
+            <span class="strength-main">
+              {{ formatPanelPercentile(valuations.get(listing.id)!.panelPct) }} ·
+              {{ formatTtkReduction(valuations.get(listing.id)!.ttkReductionPct) }}
+            </span>
+            <span class="strength-ttk">
+              {{ formatStandardTtk(valuations.get(listing.id)!.ttk) }}
+            </span>
+          </template>
+          <span
+            v-else-if="valuationStatus === 'loading' && !isExpired(listing, now)"
+            class="strength-skeleton"
+            aria-label="强度加载中"
+          >
+            <span class="ref-skeleton" />
+            <span class="ref-skeleton is-sub" />
+          </span>
           <span v-else class="muted">—</span>
         </span>
         <span class="c-price num">{{ formatPrice(listing.price) }}</span>
@@ -385,7 +417,7 @@ function clearFilters() {
 /* ---------- 表格 ---------- */
 
 .table-wrap {
-  --cols: 78px minmax(184px, 1.2fr) 86px 60px 66px 104px minmax(150px, 1fr) 78px 240px 120px 44px 106px 92px minmax(152px, 1fr);
+  --cols: 78px minmax(184px, 1.2fr) 86px 60px 66px 104px minmax(150px, 1fr) 78px 240px 132px 120px 44px 106px 92px minmax(152px, 1fr);
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
@@ -394,7 +426,7 @@ function clearFilters() {
   background: var(--surface);
 }
 
-/* 护甲没有槽位列与参考价列，战斗数值只有一列 armor。 */
+/* 护甲没有槽位列、参考价列与强度列，战斗数值只有一列 armor。 */
 .table-wrap.is-armor {
   --cols: 78px minmax(200px, 1.3fr) 66px 104px minmax(160px, 1fr) 78px 120px 44px 106px 92px minmax(152px, 1fr);
 }
@@ -404,7 +436,7 @@ function clearFilters() {
   display: grid;
   grid-template-columns: var(--cols);
   align-items: center;
-  min-width: 1560px;
+  min-width: 1692px;
 }
 
 .table-wrap.is-armor .thead,
@@ -434,6 +466,7 @@ function clearFilters() {
 
 .thead .c-quality,
 .thead .c-ref-price,
+.thead .c-strength,
 .thead .c-price,
 .thead .c-bids,
 .thead .c-time,
@@ -536,7 +569,8 @@ function clearFilters() {
   color: var(--text);
 }
 
-.thead .c-ref-price {
+.thead .c-ref-price,
+.thead .c-strength {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -576,7 +610,8 @@ function clearFilters() {
   color: var(--text-2);
 }
 
-.trow .c-ref-price {
+.trow .c-ref-price,
+.trow .c-strength {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -588,7 +623,8 @@ function clearFilters() {
   color: var(--text-2);
 }
 
-.ref-main {
+.ref-main,
+.strength-main {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -604,7 +640,8 @@ function clearFilters() {
   cursor: help;
 }
 
-.ref-range {
+.ref-range,
+.strength-ttk {
   font-size: 10.5px;
   color: var(--text-3);
   white-space: nowrap;
@@ -615,6 +652,13 @@ function clearFilters() {
   font-weight: 600;
 }
 
+.strength-skeleton {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
 .ref-skeleton {
   display: inline-block;
   width: 82px;
@@ -623,6 +667,11 @@ function clearFilters() {
   border-radius: 4px;
   background: color-mix(in srgb, var(--text-3) 22%, transparent);
   animation: ref-skeleton-pulse 1.2s ease-in-out infinite;
+}
+
+.ref-skeleton.is-sub {
+  width: 56px;
+  height: 10px;
 }
 
 @keyframes ref-skeleton-pulse {
