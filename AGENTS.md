@@ -22,7 +22,7 @@ npm run build     # 静态构建产物（生产 base 为 /Torn-AuctionHouse-Quic
 npm test          # vitest
 ```
 
-发布：推 `vX.Y.Z` tag 触发 `.github/workflows/deploy-pages.yml` 发布到 GitHub Pages；回退用 `workflow_dispatch` 对旧 ref 重跑。缓存与子路径约束见 `docs/adr/0003`。tag 部署依赖 `github-pages` 环境允许 `v*.*.*` tag 模式，否则 deploy 会被保护规则拒绝（同上 ADR 末段）。
+发布：推 `vX.Y.Z` tag 触发 `.github/workflows/deploy-pages.yml` 发布到 GitHub Pages；回退用 `workflow_dispatch` 对旧 ref 重跑。缓存与子路径约束见 `docs/adr/0003`。tag 部署依赖 `github-pages` 环境允许 `v*.*.*` tag 模式，否则 deploy 会被保护规则拒绝（ADR-0003 的 Consequences 有修复命令）。
 
 ## 硬约束
 
