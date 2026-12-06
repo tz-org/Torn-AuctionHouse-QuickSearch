@@ -12,6 +12,7 @@ import {
   formatTimeOfDay,
   formatTtkReduction,
   formatValuationWarning,
+  itemIconUrl,
   profileUrl,
   rarityLabel,
 } from './format'
@@ -186,5 +187,12 @@ describe('页头短时刻展示', () => {
   it('只显示 时:分', () => {
     const ts = Math.floor(new Date(2026, 10, 30, 4, 12).getTime() / 1000)
     expect(formatTimeOfDay(ts)).toBe('04:12')
+  })
+})
+
+describe('物品图标地址', () => {
+  it('按 itemId 拼官方静态图，不带头像参数', () => {
+    expect(itemIconUrl(399)).toBe('https://www.torn.com/images/items/399/large.png')
+    expect(itemIconUrl(1)).toBe('https://www.torn.com/images/items/1/large.png')
   })
 })

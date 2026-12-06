@@ -97,6 +97,14 @@ export function rarityLabel(rarity: Rarity): string {
   return rarity ?? '无'
 }
 
+/**
+ * 物品图标：官方静态图，按 itemId 直出，无需鉴权。
+ * 由 <img> 加载，不是 fetch，因此不受同源策略与 CORS 约束。
+ */
+export function itemIconUrl(itemId: number): string {
+  return `https://www.torn.com/images/items/${itemId}/large.png`
+}
+
 /** 玩家主页：Torn 用 XID 定位，id 即游戏内用户编号。 */
 export function profileUrl(playerId: number): string {
   return `https://www.torn.com/profiles.php?XID=${playerId}`
