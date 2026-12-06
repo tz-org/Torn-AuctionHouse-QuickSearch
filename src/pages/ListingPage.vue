@@ -443,9 +443,9 @@ function clearFilters() {
 
 /* ---------- 表格 ---------- */
 
-/* 名称列最小宽 340px：实测最坏「名称 + 2 条 bonus + 带分隔线的伤害类型」需 326px（594 条武器样本）。 */
+/* 只动「条目列换成图标」与「名称列变宽」；其余列沿用原宽度，避免顺手压窄导致文字被裁。 */
 .table-wrap {
-  --cols: 38px minmax(340px, 1.9fr) 62px 58px 74px 78px 100px 232px 208px 120px 40px 100px 88px minmax(148px, 1fr);
+  --cols: 38px minmax(340px, 1.9fr) 66px 60px 78px 88px 104px 232px 208px 120px 44px 106px 92px minmax(152px, 1fr);
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
@@ -456,7 +456,7 @@ function clearFilters() {
 
 /* 护甲没有槽位列、参考价列与强度列，战斗数值只有一列 armor。 */
 .table-wrap.is-armor {
-  --cols: 38px minmax(320px, 2fr) 66px 74px 100px 120px 40px 100px 88px minmax(148px, 1fr);
+  --cols: 38px minmax(320px, 2fr) 66px 78px 104px 120px 44px 106px 92px minmax(152px, 1fr);
 }
 
 .thead,
@@ -464,12 +464,12 @@ function clearFilters() {
   display: grid;
   grid-template-columns: var(--cols);
   align-items: center;
-  min-width: 1686px;
+  min-width: 1728px;
 }
 
 .table-wrap.is-armor .thead,
 .table-wrap.is-armor .trow {
-  min-width: 1094px;
+  min-width: 1120px;
 }
 
 .thead {
