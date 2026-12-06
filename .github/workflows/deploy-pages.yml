@@ -2,7 +2,8 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    tags: ['v[0-9]*']
+    # 严格 semver：v1.2.3。`v[0-9]*` 会误匹配 v1、v1foo
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
   # 回退用：对旧 tag / commit 手动重跑，发布该 ref 的产物
   workflow_dispatch:
 

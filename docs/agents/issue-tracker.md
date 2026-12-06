@@ -1,6 +1,6 @@
 # Issue tracker: GitHub
 
-Issues and specs for this repo live as GitHub issues in **`tz-org/Torn-AuctionHouse-QuickSearch`** (private). Use the `gh` CLI for all operations.
+Issues and specs for this repo live as GitHub issues in **`tz-org/Torn-AuctionHouse-QuickSearch`** (public —— GitHub Pages 的免费额度只对公开仓库开放，见 `docs/adr/0003`). Use the `gh` CLI for all operations.
 
 ## Conventions
 
