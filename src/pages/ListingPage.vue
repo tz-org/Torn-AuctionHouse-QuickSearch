@@ -249,13 +249,13 @@ function clearFilters() {
         </span>
         <span class="c-item">
           <span class="name">{{ row.listing.name }}</span>
-          <i v-if="row.listing.subType" class="sub num">{{ row.listing.subType }}</i>
           <span v-if="row.listing.bonuses.length" class="bonuses">
             <span v-for="bonus in row.listing.bonuses" :key="bonus.type" class="bonus">
               <span class="b-type-name">{{ bonus.type }}</span>
               <b class="num">{{ bonus.value }}</b>
             </span>
           </span>
+          <i v-if="row.listing.subType" class="sub num">{{ row.listing.subType }}</i>
         </span>
         <span v-if="isArmor" class="c-combat num">{{ formatStat(row.listing.stats.armor) }}</span>
         <template v-else>
@@ -443,8 +443,9 @@ function clearFilters() {
 
 /* ---------- 表格 ---------- */
 
+/* 名称列最小宽 340px：实测最坏「名称 + 2 条 bonus + 带分隔线的伤害类型」需 326px（594 条武器样本）。 */
 .table-wrap {
-  --cols: 38px minmax(300px, 1.9fr) 62px 58px 74px 78px 100px 232px 208px 120px 40px 100px 88px minmax(148px, 1fr);
+  --cols: 38px minmax(340px, 1.9fr) 62px 58px 74px 78px 100px 232px 208px 120px 40px 100px 88px minmax(148px, 1fr);
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
@@ -463,7 +464,7 @@ function clearFilters() {
   display: grid;
   grid-template-columns: var(--cols);
   align-items: center;
-  min-width: 1646px;
+  min-width: 1686px;
 }
 
 .table-wrap.is-armor .thead,
@@ -588,6 +589,8 @@ function clearFilters() {
   font-size: 11px;
   font-style: normal;
   color: var(--text-3);
+  padding-left: 8px;
+  border-left: 1px solid var(--line-strong);
 }
 
 .c-slot {

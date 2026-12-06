@@ -220,7 +220,8 @@ quality：qualityMin ≤ l.quality ≤ qualityMax（null 端视为无界）
 - `quality`、`bonuses`、`rarity` 保留英文；bonus 的类型名保留英文。
 - `rarity` 用颜色区分：yellow / orange / red；null 显示为「无」。
 - 已结束条目默认隐藏，开关打开后原位灰显并标注「已结束」。
-- **行结构（左 → 右）**：物品图标｜名称（含伤害类型与 bonuses）｜`accuracy`｜`damage`｜`quality`｜槽位｜`rarity`｜参考价｜TTK｜`price`｜`bids`｜剩余时间｜跳转｜卖家 / 最高出价人。护甲页去掉 `accuracy`、`damage` 换成单列 `armor`，并去掉槽位、参考价、TTK 三列。
+- **行结构（左 → 右）**：物品图标｜名称 + bonuses + 伤害类型（同列依次排列，伤害类型前有分隔线）｜`accuracy`｜`damage`｜`quality`｜槽位｜`rarity`｜参考价｜TTK｜`price`｜`bids`｜剩余时间｜跳转｜卖家 / 最高出价人。护甲页去掉 `accuracy`、`damage` 换成单列 `armor`，并去掉槽位、参考价、TTK 三列。
+- 名称列的最小宽度按**实测最坏行**定，不是拍脑袋：任何「名称 + 2 条 bonus + 伤害类型」的条目都必须完整显示，不允许出现省略号。当前样本（594 条武器）最坏需 326px，故取 340px。若目录新增更长的名称或 bonus 类型，按同一方法复测再调。
 - **物品图标**按 `itemId` 直取官方静态图 `https://www.torn.com/images/items/<itemId>/large.png`，以 `<img>` 加载：不经过代理、不发请求头、不携带 key，因此不受同源策略约束。图标纯装饰（等价信息由名称承担），加载失败或物品无图时退回首字母占位，不留空格子；`listing` 的 `id` 不再单独成列，改放在图标的 `title` 里。
 - `bonuses` 并入名称列、紧跟名称右侧；为 0 条时不占位（`rarity` 已表达「无 bonus」）。
 
