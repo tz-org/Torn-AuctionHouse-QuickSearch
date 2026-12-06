@@ -17,10 +17,12 @@ Torn 拍卖行筛选器：纯静态 SPA（Vue 3 + TypeScript + Vite）。用户�
 
 ```bash
 npm install
-npm run dev       # 本地开发
-npm run build     # 静态构建产物
+npm run dev       # 本地开发（根路径，不受 base 影响）
+npm run build     # 静态构建产物（生产 base 为 /Torn-AuctionHouse-QuickSearch/）
 npm test          # vitest
 ```
+
+发布：推 `vX.Y.Z` tag 触发 `.github/workflows/deploy-pages.yml` 发布到 GitHub Pages；回退用 `workflow_dispatch` 对旧 ref 重跑。缓存与子路径约束见 `docs/adr/0003`。
 
 ## 硬约束
 
