@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 条目页：按 kind 泛化的武器 / 护甲列表。数据由外壳（App.vue）持有，这里只做派生与展示。
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { API_ERROR_MESSAGES, type ApiError } from '../api/errors'
 import { applyCatalog, type Catalog } from '../domain/catalog'
 import { candidateBonusTypes, candidateNames } from '../domain/candidates'
@@ -161,6 +161,55 @@ function onRowClick(listing: Listing, event: MouseEvent) {
 function clearFilters() {
   emit('update:criteria', emptyCriteria())
 }
+
+/* ---------- 冻结列 ---------- */
+
+const tableWrap = ref<HTMLElement | null>(null)
+/** 是否已横向滚过起点：只有滚过才在冻结区右缘投影，未滚时不画无意义的阴影。 */
+const hScrolled = ref(false)
+
+let frozenObserver: ResizeObserver | null = null
+let observedWrap: HTMLElement | null = null
+
+/**
+ * 名称列是 `--cols` 里唯一的弹性列（其余冻结列都是固定 px），
+ * 所以后续冻结列的横向偏移只取决于它的右边缘。
+ * 量 offsetWidth 而不是 getBoundingClientRect：冻结列被 sticky 移位后视觉位置会变，列宽不会。
+ */
+function syncFrozenOffsets() {
+  const wrap = tableWrap.value
+  const head = wrap?.querySelector<HTMLElement>('.thead')
+  if (!wrap || !head) return
+  const cells = Array.from(head.children) as HTMLElement[]
+  const nameIndex = cells.findIndex((cell) => cell.classList.contains('c-item'))
+  if (nameIndex < 0) return
+  const nameEnd = cells.slice(0, nameIndex + 1).reduce((sum, cell) => sum + cell.offsetWidth, 0)
+  wrap.style.setProperty('--fz-name-end', `${nameEnd}px`)
+}
+
+/** 表头重建（切页）或容器尺寸变化时都要重测，否则冻结列会错位。 */
+function bindFrozenObserver() {
+  const wrap = tableWrap.value
+  if (wrap !== observedWrap) {
+    frozenObserver?.disconnect()
+    observedWrap = wrap
+    if (wrap) {
+      frozenObserver ??= new ResizeObserver(syncFrozenOffsets)
+      frozenObserver.observe(wrap)
+    }
+  }
+  syncFrozenOffsets()
+}
+
+function onTableScroll(event: Event) {
+  const next = (event.currentTarget as HTMLElement).scrollLeft > 0
+  if (next !== hScrolled.value) hScrolled.value = next
+}
+
+onMounted(bindFrozenObserver)
+onBeforeUnmount(() => frozenObserver?.disconnect())
+
+watch([tableWrap, isArmor], bindFrozenObserver, { flush: 'post' })
 </script>
 
 <template>
@@ -191,16 +240,22 @@ function clearFilters() {
       <span class="sort-hint num">按结束时间升序</span>
     </div>
 
-    <div v-if="snapshot && visible.length > 0" class="table-wrap" :class="{ 'is-armor': isArmor }">
+    <div
+      v-if="snapshot && visible.length > 0"
+      ref="tableWrap"
+      class="table-wrap"
+      :class="{ 'is-armor': isArmor, 'is-hscrolled': hScrolled }"
+      @scroll.passive="onTableScroll"
+    >
       <div class="thead" role="row">
-        <span class="c-icon" aria-hidden="true" />
-        <span class="c-item">名称</span>
-        <span v-if="isArmor" class="c-combat">armor</span>
+        <span class="c-icon is-frozen" aria-hidden="true" />
+        <span class="c-item is-frozen">名称</span>
+        <span v-if="isArmor" class="c-combat c-armor is-frozen">armor</span>
         <template v-else>
-          <span class="c-combat">accuracy</span>
-          <span class="c-combat">damage</span>
+          <span class="c-combat c-acc is-frozen">accuracy</span>
+          <span class="c-combat c-dmg is-frozen">damage</span>
         </template>
-        <span class="c-quality">quality</span>
+        <span class="c-quality is-frozen">quality</span>
         <span v-if="!isArmor" class="c-slot">槽位</span>
         <span class="c-rarity">rarity</span>
         <span v-if="!isArmor" class="c-ref-price" :title="refPriceHeaderTitle">
@@ -230,7 +285,7 @@ function clearFilters() {
         :class="[`r-${row.listing.rarity ?? 'none'}`, { 'is-expired': row.expired }]"
         @click="onRowClick(row.listing, $event)"
       >
-        <span class="c-icon">
+        <span class="c-icon is-frozen">
           <img
             v-if="!iconFailed.has(row.listing.id)"
             class="item-icon"
@@ -247,22 +302,24 @@ function clearFilters() {
             {{ row.listing.name.slice(0, 1) }}
           </i>
         </span>
-        <span class="c-item">
-          <span class="name">{{ row.listing.name }}</span>
-          <span v-if="row.listing.bonuses.length" class="bonuses">
-            <span v-for="bonus in row.listing.bonuses" :key="bonus.type" class="bonus">
-              <span class="b-type-name">{{ bonus.type }}</span>
-              <b class="num">{{ bonus.value }}</b>
+        <span class="c-item is-frozen">
+          <span class="item-line">
+            <span class="name">{{ row.listing.name }}</span>
+            <span v-if="row.listing.bonuses.length" class="bonuses">
+              <span v-for="bonus in row.listing.bonuses" :key="bonus.type" class="bonus">
+                <span class="b-type-name">{{ bonus.type }}</span>
+                <b class="num">{{ bonus.value }}</b>
+              </span>
             </span>
+            <i v-if="row.listing.subType" class="sub num">{{ row.listing.subType }}</i>
           </span>
-          <i v-if="row.listing.subType" class="sub num">{{ row.listing.subType }}</i>
         </span>
-        <span v-if="isArmor" class="c-combat num">{{ formatStat(row.listing.stats.armor) }}</span>
+        <span v-if="isArmor" class="c-combat c-armor is-frozen num">{{ formatStat(row.listing.stats.armor) }}</span>
         <template v-else>
-          <span class="c-combat num">{{ formatStat(row.listing.stats.accuracy) }}</span>
-          <span class="c-combat num">{{ formatStat(row.listing.stats.damage) }}</span>
+          <span class="c-combat c-acc is-frozen num">{{ formatStat(row.listing.stats.accuracy) }}</span>
+          <span class="c-combat c-dmg is-frozen num">{{ formatStat(row.listing.stats.damage) }}</span>
         </template>
-        <span class="c-quality num">{{ formatQuality(row.listing.quality) }}</span>
+        <span class="c-quality is-frozen num">{{ formatQuality(row.listing.quality) }}</span>
         <span v-if="!isArmor" class="c-slot num">{{ row.listing.slot ?? '—' }}</span>
         <span class="c-rarity">
           <span class="rarity-pill" :class="`r-${row.listing.rarity ?? 'none'}`">
@@ -445,6 +502,12 @@ function clearFilters() {
 
 /* 只动「条目列换成图标」与「名称列变宽」；其余列沿用原宽度，避免顺手压窄导致文字被裁。 */
 .table-wrap {
+  /* 冻结列偏移基准：图标宽固定，名称列是唯一的弹性列，其右缘由脚本量出后覆盖 --fz-name-end。
+     默认值对应 --cols 的最小情形（图标 38 + 名称 340 / 护甲 320）。 */
+  --fz-icon-w: 38px;
+  --fz-name-end: 378px;
+  --fz-acc-w: 66px;
+  --fz-combat-w: 126px;
   --cols: 38px minmax(340px, 1.9fr) 66px 60px 78px 88px 104px 232px 208px 120px 44px 106px 92px minmax(152px, 1fr);
   flex: 1 1 auto;
   min-height: 0;
@@ -456,6 +519,8 @@ function clearFilters() {
 
 /* 护甲没有槽位列、参考价列与强度列，战斗数值只有一列 armor。 */
 .table-wrap.is-armor {
+  --fz-name-end: 358px;
+  --fz-combat-w: 66px;
   --cols: 38px minmax(320px, 2fr) 66px 78px 104px 120px 44px 106px 92px minmax(152px, 1fr);
 }
 
@@ -541,6 +606,98 @@ function clearFilters() {
   white-space: nowrap;
 }
 
+/* ---------- 冻结列（Excel 冻结窗格） ---------- */
+
+/* 名称、accuracy、damage、quality（护甲页为 armor）不随横向滚动移动。
+   冻结格必须拉满行高且自身不透明：后面的列会从它们身下滑过，透明或只占内容高度都会漏字。
+   行底发丝线画在 trow 的边框区（在网格项之外），因此不会被盖掉。 */
+.thead > .is-frozen,
+.trow > .is-frozen {
+  position: sticky;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  justify-content: flex-start;
+}
+
+.thead > .is-frozen {
+  z-index: 4; /* 高于表头自身（z-index: 3），横向滚动时冻结格要压在数据行之上 */
+  background: var(--surface);
+}
+
+.trow > .is-frozen {
+  background: var(--rarity-row);
+}
+
+.trow:hover > .is-frozen {
+  background: var(--rarity-row-hover);
+}
+
+/* 已结束行：冻结格不降自身透明度（那会让下方滚动内容透出来），改为只压暗内容。 */
+.trow.is-expired > .is-frozen,
+.trow.is-expired:hover > .is-frozen {
+  opacity: 1;
+  background: var(--surface-3);
+}
+
+.trow.is-expired > .is-frozen .item-line,
+.trow.is-expired > .is-frozen .item-icon {
+  opacity: 0.55;
+}
+
+/* 冻结的纯文本格没有子元素可压暗，用与「55% 叠加在面色上」等效的颜色。 */
+.trow.is-expired > .c-combat.is-frozen,
+.trow.is-expired > .c-quality.is-frozen {
+  color: color-mix(in srgb, var(--text-2) 55%, var(--surface-3));
+}
+
+/* 左偏移：图标固定，名称列宽由脚本量出（--fz-name-end），其后各列用 calc 接上固定列宽。 */
+.thead > .c-icon.is-frozen,
+.trow > .c-icon.is-frozen {
+  left: 0;
+}
+
+.thead > .c-item.is-frozen,
+.trow > .c-item.is-frozen {
+  left: var(--fz-icon-w);
+}
+
+.thead > .c-acc.is-frozen,
+.trow > .c-acc.is-frozen,
+.thead > .c-armor.is-frozen,
+.trow > .c-armor.is-frozen {
+  left: var(--fz-name-end);
+}
+
+.thead > .c-dmg.is-frozen,
+.trow > .c-dmg.is-frozen {
+  left: calc(var(--fz-name-end) + var(--fz-acc-w));
+}
+
+.thead > .c-quality.is-frozen,
+.trow > .c-quality.is-frozen {
+  left: calc(var(--fz-name-end) + var(--fz-combat-w));
+}
+
+/* flex 容器里 text-align 不再生效，数值列要靠 justify 右对齐。 */
+.thead > .c-combat.is-frozen,
+.thead > .c-quality.is-frozen,
+.trow > .c-combat.is-frozen,
+.trow > .c-quality.is-frozen {
+  justify-content: flex-end;
+}
+
+/* 横向滚过起点后，冻结区右缘加一道发丝线与投影：滚动中的列会从这条线后面滑过，
+   没有它「107.82%」和紧邻列的残字会连成一片，被左裁的价格还会被误读成完整数字。
+   用 inset 阴影而不是 border，避免 1px 顶位。 */
+.table-wrap.is-hscrolled .thead > .c-quality.is-frozen,
+.table-wrap.is-hscrolled .trow > .c-quality.is-frozen {
+  box-shadow:
+    inset -1px 0 0 var(--line-strong),
+    10px 0 12px -9px rgba(24, 24, 27, 0.42);
+}
+
 .trow > span.c-icon {
   display: flex;
   align-items: center;
@@ -569,8 +726,15 @@ function clearFilters() {
   background: color-mix(in srgb, var(--text-3) 14%, transparent);
 }
 
+/* 名称格里放一行「名称 + bonuses + 伤害类型」：外层负责整格垂直居中，
+   内层保持基线对齐（名称 13.5px 与 bonus 11.5px 必须共基线）。 */
 .c-item {
+  min-width: 0;
+}
+
+.item-line {
   display: flex;
+  flex: 1 1 auto;
   align-items: baseline;
   gap: 7px;
   min-width: 0;
