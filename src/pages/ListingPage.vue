@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 条目页：按 kind 泛化的武器 / 护甲列表。数据由外壳（App.vue）持有，这里只做派生与展示。
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { API_ERROR_MESSAGES, type ApiError } from '../api/errors'
 import { applyCatalog, type Catalog } from '../domain/catalog'
 import { candidateBonusTypes, candidateNames } from '../domain/candidates'
@@ -15,6 +15,7 @@ import {
   formatTimeLeft,
   formatTtkReduction,
   formatValuationWarning,
+  itemIconUrl,
   profileUrl,
   rarityLabel,
 } from '../domain/format'
@@ -142,6 +143,13 @@ function isSoon(listing: Listing) {
   return listing.endTime > props.now && listing.endTime - props.now < 900
 }
 
+/** 图标按 listing id 记失败：物品无图或外链被拦截时退回首字母占位，不留空格子。 */
+const iconFailed = ref<Set<number>>(new Set())
+
+function onIconError(listingId: number) {
+  iconFailed.value.add(listingId)
+}
+
 /** 点整行跳到游戏内分页；行内的链接与按钮自己处理点击，不触发整行跳转。 */
 function onRowClick(listing: Listing, event: MouseEvent) {
   const target = jumpTargets.value.get(listing.id)
@@ -185,17 +193,16 @@ function clearFilters() {
 
     <div v-if="snapshot && visible.length > 0" class="table-wrap" :class="{ 'is-armor': isArmor }">
       <div class="thead" role="row">
-        <span class="c-id">条目</span>
+        <span class="c-icon" aria-hidden="true" />
         <span class="c-item">名称</span>
-        <span v-if="!isArmor" class="c-slot">槽位</span>
         <span v-if="isArmor" class="c-combat">armor</span>
         <template v-else>
-          <span class="c-combat">damage</span>
           <span class="c-combat">accuracy</span>
+          <span class="c-combat">damage</span>
         </template>
-        <span class="c-rarity">rarity</span>
-        <span class="c-bonuses">bonuses</span>
         <span class="c-quality">quality</span>
+        <span v-if="!isArmor" class="c-slot">槽位</span>
+        <span class="c-rarity">rarity</span>
         <span v-if="!isArmor" class="c-ref-price" :title="refPriceHeaderTitle">
           <span class="th-main">
             <span>参考价</span>
@@ -223,33 +230,46 @@ function clearFilters() {
         :class="[`r-${row.listing.rarity ?? 'none'}`, { 'is-expired': row.expired }]"
         @click="onRowClick(row.listing, $event)"
       >
-        <span class="c-id num">#{{ row.listing.id }}</span>
+        <span class="c-icon">
+          <img
+            v-if="!iconFailed.has(row.listing.id)"
+            class="item-icon"
+            :src="itemIconUrl(row.listing.itemId)"
+            :title="`#${row.listing.id} ${row.listing.name}`"
+            alt=""
+            width="28"
+            height="28"
+            loading="lazy"
+            decoding="async"
+            @error="onIconError(row.listing.id)"
+          />
+          <i v-else class="item-icon is-fallback" :title="`#${row.listing.id} ${row.listing.name}`">
+            {{ row.listing.name.slice(0, 1) }}
+          </i>
+        </span>
         <span class="c-item">
           <span class="name">{{ row.listing.name }}</span>
+          <span v-if="row.listing.bonuses.length" class="bonuses">
+            <span v-for="bonus in row.listing.bonuses" :key="bonus.type" class="bonus">
+              <span class="b-type-name">{{ bonus.type }}</span>
+              <b class="num">{{ bonus.value }}</b>
+            </span>
+          </span>
           <i v-if="row.listing.subType" class="sub num">{{ row.listing.subType }}</i>
         </span>
-        <span v-if="!isArmor" class="c-slot num">{{ row.listing.slot ?? '—' }}</span>
         <span v-if="isArmor" class="c-combat num">{{ formatStat(row.listing.stats.armor) }}</span>
         <template v-else>
-          <span class="c-combat num">{{ formatStat(row.listing.stats.damage) }}</span>
           <span class="c-combat num">{{ formatStat(row.listing.stats.accuracy) }}</span>
+          <span class="c-combat num">{{ formatStat(row.listing.stats.damage) }}</span>
         </template>
+        <span class="c-quality num">{{ formatQuality(row.listing.quality) }}</span>
+        <span v-if="!isArmor" class="c-slot num">{{ row.listing.slot ?? '—' }}</span>
         <span class="c-rarity">
           <span class="rarity-pill" :class="`r-${row.listing.rarity ?? 'none'}`">
             <i class="dot" />
             {{ rarityLabel(row.listing.rarity) }}
           </span>
         </span>
-        <span class="c-bonuses">
-          <template v-if="row.listing.bonuses.length">
-            <span v-for="bonus in row.listing.bonuses" :key="bonus.type" class="bonus">
-              <span class="b-type-name">{{ bonus.type }}</span>
-              <b class="num">{{ bonus.value }}</b>
-            </span>
-          </template>
-          <span v-else class="muted">无</span>
-        </span>
-        <span class="c-quality num">{{ formatQuality(row.listing.quality) }}</span>
         <span v-if="!isArmor" class="c-ref-price num">
           <template v-if="row.valuation">
             <span class="ref-main">
@@ -423,8 +443,9 @@ function clearFilters() {
 
 /* ---------- 表格 ---------- */
 
+/* 名称列最小宽 340px：实测最坏「名称 + 2 条 bonus + 带分隔线的伤害类型」需 326px（594 条武器样本）。 */
 .table-wrap {
-  --cols: 78px minmax(184px, 1.2fr) 86px 60px 66px 104px minmax(150px, 1fr) 78px 240px 216px 120px 44px 106px 92px minmax(152px, 1fr);
+  --cols: 38px minmax(340px, 1.9fr) 62px 58px 74px 78px 100px 232px 208px 120px 40px 100px 88px minmax(148px, 1fr);
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
@@ -435,7 +456,7 @@ function clearFilters() {
 
 /* 护甲没有槽位列、参考价列与强度列，战斗数值只有一列 armor。 */
 .table-wrap.is-armor {
-  --cols: 78px minmax(200px, 1.3fr) 66px 104px minmax(160px, 1fr) 78px 120px 44px 106px 92px minmax(152px, 1fr);
+  --cols: 38px minmax(320px, 2fr) 66px 74px 100px 120px 40px 100px 88px minmax(148px, 1fr);
 }
 
 .thead,
@@ -443,12 +464,12 @@ function clearFilters() {
   display: grid;
   grid-template-columns: var(--cols);
   align-items: center;
-  min-width: 1776px;
+  min-width: 1686px;
 }
 
 .table-wrap.is-armor .thead,
 .table-wrap.is-armor .trow {
-  min-width: 1310px;
+  min-width: 1094px;
 }
 
 .thead {
@@ -520,9 +541,32 @@ function clearFilters() {
   white-space: nowrap;
 }
 
-.c-id {
-  font-size: 11.5px;
+.trow > span.c-icon {
+  display: flex;
+  align-items: center;
+  padding: 0 0 0 8px;
+  overflow: visible;
+}
+
+.item-icon {
+  display: block;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+  object-fit: contain;
+  background: color-mix(in srgb, var(--text-3) 8%, transparent);
+}
+
+.item-icon.is-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 500;
   color: var(--text-3);
+  background: color-mix(in srgb, var(--text-3) 14%, transparent);
 }
 
 .c-item {
@@ -545,6 +589,8 @@ function clearFilters() {
   font-size: 11px;
   font-style: normal;
   color: var(--text-3);
+  padding-left: 8px;
+  border-left: 1px solid var(--line-strong);
 }
 
 .c-slot {
@@ -552,11 +598,15 @@ function clearFilters() {
   color: var(--text-3);
 }
 
-.c-bonuses {
-  display: flex;
-  align-items: center;
+/* bonus 并入名称列：名字右边，与下一列（accuracy）之间留 10px 单元格内边距即可分辨。 */
+.c-item .bonuses {
+  display: inline-flex;
+  align-items: baseline;
+  flex: 0 1 auto;
   gap: 12px;
   min-width: 0;
+  margin-left: 3px;
+  overflow: hidden;
 }
 
 .bonus {
