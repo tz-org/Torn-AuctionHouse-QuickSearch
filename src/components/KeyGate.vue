@@ -9,7 +9,7 @@ const props = defineProps<{
   validating: boolean
 }>()
 
-const emit = defineEmits<{ submit: [key: string] }>()
+const emit = defineEmits<{ submit: [key: string]; quote: [] }>()
 
 const draft = ref('')
 
@@ -63,6 +63,12 @@ function submit() {
       <p v-if="message" class="error" role="alert">
         {{ message }}
         <span v-if="hint" class="hint">{{ hint }}</span>
+      </p>
+
+      <p class="alt">
+        还没有 key？
+        <button type="button" class="link-quiet" @click="emit('quote')">先手动试算一件装备</button>
+        <span class="alt-note">不拉数据，直接用同一套模型算参考价与 TTK。</span>
       </p>
     </form>
   </section>
@@ -168,5 +174,19 @@ h1 {
   display: block;
   margin-top: 3px;
   color: var(--text-3);
+}
+
+.alt {
+  margin: 18px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.alt-note {
+  display: block;
+  margin-top: 4px;
+  font-size: 11.5px;
 }
 </style>

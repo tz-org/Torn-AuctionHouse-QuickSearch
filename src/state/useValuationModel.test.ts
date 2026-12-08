@@ -54,8 +54,7 @@ describe('估值模型状态（useValuationModel）', () => {
     expect(state.error.value?.kind).toBe('unsupported-version')
   })
 
-  it('加载进行中不重复触发并发请求', async () => {
-    let release: (value: ValuationModel) => void = () => {}
+  it('加载进行中不重复触发并发请求', async () => {    let release: (value: ValuationModel) => void = () => {}
     const pending = new Promise<ValuationModel>((resolve) => {
       release = resolve
     })
@@ -71,5 +70,37 @@ describe('估值模型状态（useValuationModel）', () => {
 
     expect(fetchValuationModel).toHaveBeenCalledTimes(1)
     expect(state.status.value).toBe('ready')
+  })
+
+  it('失败后 retry 重新拉取一次并恢复 ready；已就绪时 retry 不发请求', async () => {
+    let attempt = 0
+    const fetchValuationModel = vi.fn(async () => {
+      attempt += 1
+      if (attempt === 1) throw new ValuationModelError('network')
+      return validModel
+    })
+    const state = useValuationModel({ fetchValuationModel })
+
+    await state.load()
+    expect(state.status.value).toBe('error')
+
+    await state.retry()
+    expect(state.status.value).toBe('ready')
+    expect(state.model.value).toBe(validModel)
+    expect(state.error.value).toBeNull()
+    expect(fetchValuationModel).toHaveBeenCalledTimes(2)
+
+    await state.retry()
+    expect(fetchValuationModel).toHaveBeenCalledTimes(2)
+  })
+
+  it('未加载过时 retry 不擅自拉取，仍由 load 决定首次加载', async () => {
+    const fetchValuationModel = vi.fn(async () => validModel)
+    const state = useValuationModel({ fetchValuationModel })
+
+    await state.retry()
+
+    expect(fetchValuationModel).not.toHaveBeenCalled()
+    expect(state.status.value).toBe('idle')
   })
 })

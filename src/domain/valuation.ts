@@ -1,6 +1,6 @@
 // 武器参考价与强度推理：纯函数、无 I/O、无 DOM、无框架依赖。
 // 算法口径与 tz-org/whiteknight 的 estimator_api.py 逐位对齐。
-import type { Listing } from './types'
+import type { Bonus, Listing } from './types'
 
 export const SUPPORTED_VALUATION_MODEL_VERSION = 1
 
@@ -497,27 +497,51 @@ function ttkFromBase(
   return Math.exp(z)
 }
 
+/**
+ * 估值所需的最小输入：一个武器的型号名、面板值与 bonus。
+ * 与「拍卖条目」解耦——手动试算没有 id / price / 结束时间，但走同一套算法。
+ */
+export interface ValuationSubject {
+  name: string
+  damage: number | null
+  accuracy: number | null
+  bonuses: readonly Bonus[]
+}
+
 /** 计算单条武器挂单的参考价与强度；不满足覆盖条件返回 null。 */
 export function valuateWeapon(listing: Listing, model: ValuationModel): WeaponValuation | null {
   if (listing.kind !== 'Weapon') return null
 
-  const mo = model.modelsByName.get(listing.name)
+  return valuateSubject(
+    {
+      name: listing.name,
+      damage: listing.stats.damage,
+      accuracy: listing.stats.accuracy,
+      bonuses: listing.bonuses,
+    },
+    model,
+  )
+}
+
+/** 计算一件武器的参考价与强度；不满足覆盖条件返回 null。 */
+export function valuateSubject(subject: ValuationSubject, model: ValuationModel): WeaponValuation | null {
+  const mo = model.modelsByName.get(subject.name)
   if (!mo) return null
 
-  const { damage, accuracy } = listing.stats
+  const { damage, accuracy } = subject
   if (damage === null || accuracy === null || !Number.isFinite(damage) || !Number.isFinite(accuracy)) {
     return null
   }
 
   // 只要有任一 bonus 未被模型收录，整条不给估值（避免漏算特效导致系统性低估）。
-  for (const bonus of listing.bonuses) {
+  for (const bonus of subject.bonuses) {
     if (!model.effectsByName.has(bonus.type) || !Number.isFinite(bonus.value)) return null
   }
 
-  const e1 = listing.bonuses[0]?.type ?? ''
-  const b1 = listing.bonuses[0]?.value ?? 0
-  const e2 = listing.bonuses[1]?.type ?? ''
-  const b2 = listing.bonuses[1]?.value ?? 0
+  const e1 = subject.bonuses[0]?.type ?? ''
+  const b1 = subject.bonuses[0]?.value ?? 0
+  const e2 = subject.bonuses[1]?.type ?? ''
+  const b2 = subject.bonuses[1]?.value ?? 0
 
   const pctl = clamp01((valPct(mo.dmP, damage) + valPct(mo.acP, accuracy)) / 2)
 

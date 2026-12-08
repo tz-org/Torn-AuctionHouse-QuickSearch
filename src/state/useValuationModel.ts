@@ -16,6 +16,8 @@ export interface ValuationModelState {
   error: Ref<ValuationModelError | null>
   /** 幂等加载：仅在 idle 时拉取一次；加载中、已就绪或已失败后均不再重复请求。 */
   load: () => Promise<void>
+  /** 仅在 error 时重试一次。与 load 的幂等语义分开，避免快照刷新顺手触发重试。 */
+  retry: () => Promise<void>
 }
 
 export function useValuationModel(
@@ -44,11 +46,18 @@ export function useValuationModel(
     }
   }
 
+  async function retry(): Promise<void> {
+    if (status.value !== 'error') return
+    status.value = 'idle'
+    await load()
+  }
+
   return {
     model,
     status,
     loading,
     error,
     load,
+    retry,
   }
 }

@@ -15,6 +15,7 @@ import { useSnapshot } from './state/useSnapshot'
 import { useValuationModel } from './state/useValuationModel'
 import { toast } from './ui/toast'
 import KeyGate from './components/KeyGate.vue'
+import ManualQuoteView from './components/ManualQuoteView.vue'
 import ListingPage from './pages/ListingPage.vue'
 import UiToaster from './ui/UiToaster.vue'
 
@@ -35,11 +36,26 @@ const {
 const {
   model: valuationModel,
   status: valuationStatus,
+  error: valuationError,
   load: loadValuationModel,
+  retry: retryValuationModel,
 } = useValuationModel()
 
 const activeKind = ref<Kind>('Weapon')
 const { criteria, showExpired } = useFilterStates(activeKind)
+
+/** 手动试算是一整块视图，不是浮层：无 key 时由 KeyGate 的入口进入，有 key 时由顶栏按钮进入。 */
+const quoteOpen = ref(false)
+
+function openQuote() {
+  quoteOpen.value = true
+  // 首次打开才拉模型；现有 load 幂等，已就绪或加载中都不会重复请求。
+  void loadValuationModel()
+}
+
+function closeQuote() {
+  quoteOpen.value = false
+}
 
 /** tab 上的「未结束条目数」：只按类别计数，不受筛选与「显示已结束」影响。 */
 const liveCounts = computed<Record<Kind, number>>(() => {
@@ -101,7 +117,22 @@ async function onRebuildCatalog() {
 
 <template>
   <div class="shell">
-    <KeyGate v-if="!key" :error="keyError" :validating="validating" @submit="onSubmit" />
+    <ManualQuoteView
+      v-if="quoteOpen"
+      :model="valuationModel"
+      :status="valuationStatus"
+      :error="valuationError"
+      @close="closeQuote"
+      @retry="retryValuationModel"
+    />
+
+    <KeyGate
+      v-else-if="!key"
+      :error="keyError"
+      :validating="validating"
+      @submit="onSubmit"
+      @quote="openQuote"
+    />
 
     <main v-else class="app">
       <div class="bar">
@@ -139,6 +170,7 @@ async function onRebuildCatalog() {
             {{ notice === 'unchanged' ? '数据未更新' : '已有新数据' }}
           </span>
 
+          <button type="button" class="btn btn-quiet" @click="openQuote">试算</button>
           <button type="button" class="btn btn-quiet" :disabled="loading" @click="reload">
             {{ loading ? '刷新中…' : '刷新' }}
           </button>
