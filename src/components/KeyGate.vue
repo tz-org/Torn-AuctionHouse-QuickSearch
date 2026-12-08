@@ -67,8 +67,8 @@ function submit() {
 
       <p class="alt">
         还没有 key？
-        <button type="button" class="link-quiet" @click="emit('quote')">先手动试算一件装备</button>
-        <span class="alt-note">不拉数据，直接用同一套模型算参考价与 TTK。</span>
+        <button type="button" class="link-quiet" @click="emit('quote')">不拉数据，先手动试算</button>
+        <span class="alt-note">直接用同一套模型算一件装备的参考价与 TTK。</span>
       </p>
     </form>
   </section>

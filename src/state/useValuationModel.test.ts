@@ -54,7 +54,8 @@ describe('估值模型状态（useValuationModel）', () => {
     expect(state.error.value?.kind).toBe('unsupported-version')
   })
 
-  it('加载进行中不重复触发并发请求', async () => {    let release: (value: ValuationModel) => void = () => {}
+  it('加载进行中不重复触发并发请求', async () => {
+    let release: (value: ValuationModel) => void = () => {}
     const pending = new Promise<ValuationModel>((resolve) => {
       release = resolve
     })

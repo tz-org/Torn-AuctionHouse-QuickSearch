@@ -44,6 +44,16 @@ export function formatStandardTtk(ttk: number): string {
   return `${ttk.toFixed(2)} 回合`
 }
 
+/**
+ * 「标准口径」的假设说明。只写一处：TTK 必须带着口径出现，列表与手动试算共用同一句，
+ * 否则两处文案迟早漂移，读者会以为它们量的是不同的东西。
+ */
+export const STANDARD_TTK_CALIBER =
+  '标准口径假设：双方 1B 属性、基础 HP 9,000、全套 Marauder Q50、配件与子弹按固定规则。'
+
+/** 参考价的配套说明：模型隐含的是基线那一刻的价位，不做实时通胀校正。 */
+export const MODEL_BASELINE_CAVEAT = '不含实时通胀校正'
+
 /** quality：最多两位小数，去掉无意义尾零。 */
 export function formatQuality(quality: number | null): string {
   if (quality === null) return '—'

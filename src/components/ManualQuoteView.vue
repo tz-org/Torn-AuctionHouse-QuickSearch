@@ -9,6 +9,8 @@ import {
   formatStandardTtk,
   formatTtkReduction,
   formatValuationWarning,
+  MODEL_BASELINE_CAVEAT,
+  STANDARD_TTK_CALIBER,
 } from '../domain/format'
 import {
   MANUAL_QUOTE_MAX_BONUSES,
@@ -33,7 +35,9 @@ const emit = defineEmits<{ close: []; retry: [] }>()
 const name = ref('')
 const damage = ref<number | undefined>(undefined)
 const accuracy = ref<number | undefined>(undefined)
-const bonuses = ref<Array<{ type: string; value: number | undefined }>>([])
+/** id 只用于列表渲染：删中间一行时不能靠下标当 key，否则输入框会串数据。 */
+const bonuses = ref<Array<{ id: number; type: string; value: number | undefined }>>([])
+let nextBonusId = 1
 
 const modelNames = computed(() => (props.model ? listModelNames(props.model) : []))
 const bonusNames = computed(() => (props.model ? listBonusNames(props.model) : []))
@@ -46,7 +50,7 @@ function optionsFor(index: number): string[] {
 
 function addBonus() {
   if (bonuses.value.length >= MANUAL_QUOTE_MAX_BONUSES) return
-  bonuses.value = [...bonuses.value, { type: '', value: undefined }]
+  bonuses.value = [...bonuses.value, { id: nextBonusId++, type: '', value: undefined }]
 }
 
 function removeBonus(index: number) {
@@ -67,16 +71,20 @@ const hint = computed(() => {
   if (!result.value) return '模型尚未就绪。'
   switch (result.value.status) {
     case 'incomplete':
-      return {
-        name: '请先选择武器型号。',
-        damage: 'damage 需要填一个大于 0 的数。',
-        accuracy: 'accuracy 需要填一个大于 0 的数。',
-        bonus: 'bonus 行还差类型或数值（数值至少为 1）。',
-      }[result.value.field]
+      return `待输入：${
+        {
+          name: '请先选择武器型号。',
+          damage: 'damage 需要填一个大于 0 的数。',
+          accuracy: 'accuracy 需要填一个大于 0 的数。',
+          bonus: 'bonus 行还差类型或数值（数值至少为 1）。',
+        }[result.value.field]
+      }`
     case 'unsupported':
       return result.value.field === 'name' ? '模型未收录这个型号。' : '模型未收录这个 bonus 类型。'
     case 'invalid':
-      return 'bonus 最多 2 条。'
+      return result.value.reason === 'too-many-bonuses'
+        ? 'bonus 最多 2 条。'
+        : '两条 bonus 类型不能相同。'
     default:
       return null
   }
@@ -102,7 +110,7 @@ const warning = computed(() =>
     <p v-if="status === 'idle' || status === 'loading'" class="state">模型加载中…</p>
 
     <div v-else-if="status === 'error'" class="state is-error" role="alert">
-      <span>估值模型没能加载（{{ error?.kind ?? 'unknown' }}），手动试算暂时不可用。</span>
+      <span>{{ error?.message ?? '估值模型加载失败' }}，手动试算暂时不可用。</span>
       <button type="button" class="btn" @click="emit('retry')">重新加载</button>
     </div>
 
@@ -133,7 +141,7 @@ const warning = computed(() =>
 
         <div class="field">
           <span class="label">bonuses</span>
-          <div v-for="(row, index) in bonuses" :key="index" class="bonus-row">
+          <div v-for="(row, index) in bonuses" :key="row.id" class="bonus-row">
             <UiSelect
               v-model="row.type"
               :options="optionsFor(index)"
@@ -163,7 +171,7 @@ const warning = computed(() =>
           <span class="figure-sub num">
             {{ formatReferenceRange(result.valuation.p25, result.valuation.p75) }}
           </span>
-          <span class="figure-note">模型基线 {{ model?.baselineDate }}，不含实时通胀校正</span>
+          <span class="figure-note">模型基线 {{ model?.baselineDate }}，{{ MODEL_BASELINE_CAVEAT }}</span>
         </div>
 
         <div class="figure">
@@ -174,7 +182,7 @@ const warning = computed(() =>
         </div>
 
         <p class="caliber">
-          标准口径假设：双方 1B 属性、基础 HP 9,000、全套 Marauder Q50、配件与子弹按固定规则。它跨物品可比，但不是任何具体玩家的实际回合数。
+          {{ STANDARD_TTK_CALIBER }}它跨物品可比，但不是任何具体玩家的实际回合数。
         </p>
 
         <p v-if="warning" class="warn" role="note">⚠ {{ warning }}</p>

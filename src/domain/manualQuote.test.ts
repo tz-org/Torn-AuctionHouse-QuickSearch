@@ -43,12 +43,16 @@ describe('手动试算：拒绝不合法的输入', () => {
     })
   })
 
-  it('bonus 行填了一半（类型空或数值 < 1）时返回待输入', () => {
+  it('bonus 行填了一半（类型空或数值 < 1）时返回待输入，NaN 也不许穿到模型里', () => {
     expect(valuateManualQuote(makeInput({ bonuses: [{ type: '', value: 20 }] }), model)).toEqual({
       status: 'incomplete',
       field: 'bonus',
     })
     expect(valuateManualQuote(makeInput({ bonuses: [{ type: 'Quicken', value: 0 }] }), model)).toEqual({
+      status: 'incomplete',
+      field: 'bonus',
+    })
+    expect(valuateManualQuote(makeInput({ bonuses: [{ type: 'Quicken', value: Number.NaN }] }), model)).toEqual({
       status: 'incomplete',
       field: 'bonus',
     })
@@ -72,7 +76,20 @@ describe('手动试算：拒绝不合法的输入', () => {
       }),
       model,
     )
-    expect(result).toEqual({ status: 'invalid', field: 'bonuses' })
+    expect(result).toEqual({ status: 'invalid', reason: 'too-many-bonuses' })
+  })
+
+  it('两条 bonus 类型相同判为非法输入：这种物品在游戏里不存在', () => {
+    const result = valuateManualQuote(
+      makeInput({
+        bonuses: [
+          { type: 'Quicken', value: 20 },
+          { type: 'Quicken', value: 30 },
+        ],
+      }),
+      model,
+    )
+    expect(result).toEqual({ status: 'invalid', reason: 'duplicate-bonus-types' })
   })
 })
 
