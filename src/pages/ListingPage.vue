@@ -6,6 +6,8 @@ import { applyCatalog, type Catalog } from '../domain/catalog'
 import { candidateBonusTypes, candidateNames } from '../domain/candidates'
 import { emptyCriteria, matches } from '../domain/filter'
 import {
+  MODEL_BASELINE_CAVEAT,
+  STANDARD_TTK_CALIBER,
   formatPanelPercentile,
   formatPrice,
   formatQuality,
@@ -87,13 +89,13 @@ const valuations = computed<Map<number, WeaponValuation>>(() => {
 
 const refPriceHeaderTitle = computed(() => {
   const baseline = props.valuationModel
-    ? `模型基线 ${props.valuationModel.baselineDate}，不含实时通胀校正。`
+    ? `模型基线 ${props.valuationModel.baselineDate}，${MODEL_BASELINE_CAVEAT}。`
     : ''
   return `参考价：历史成交价中位值与 P25–P75 区间（仅供参考，非权威定价）。${baseline}未覆盖型号、缺少 damage/accuracy 或含模型未收录 bonus 类型时显示 —。`
 })
 
 const STRENGTH_HEADER_TITLE =
-  'TTK（参考）：主行为标准口径 TTK 与较同型号白板降幅，副行为同型号面板分位。标准口径假设：双方 1B 属性、基础 HP 9,000、全套 Marauder Q50、配件与子弹按固定规则。仅供参考，并非具体玩家的实际回合数。'
+  `TTK（参考）：主行为标准口径 TTK 与较同型号白板降幅，副行为同型号面板分位。${STANDARD_TTK_CALIBER}仅供参考，并非具体玩家的实际回合数。`
 
 /** 命中筛选的全部条目（含已结束）：只跑一次 matches，其余集合都由它派生。 */
 const matchedAll = computed(() => kindListings.value.filter((listing) => matches(listing, criteria.value)))
