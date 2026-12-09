@@ -91,6 +91,7 @@ export interface TtkSurrogate {
   p12: Record<string, number>
   model: Record<string, number>
   eff: Record<string, readonly number[]>
+  specM?: Record<string, readonly [number, number]>
 }
 
 export interface ValuationModel {
@@ -293,6 +294,12 @@ function isValidTtkSurrogate(value: unknown): value is TtkSurrogate {
       return false
     }
   }
+  if (value.specM !== undefined) {
+    if (!isRecord(value.specM)) return false
+    for (const pair of Object.values(value.specM)) {
+      if (!isQuantilePair(pair)) return false
+    }
+  }
   return true
 }
 
@@ -467,6 +474,7 @@ function baseTtkLog(model: ValuationModel, mo: WeaponModelEntry, dmg: number, ac
 /** 标准口径 TTK 代理式：复用已算好的白板对数 TTK 与已判定档位的 bonus 元组。 */
 function ttkFromBase(
   model: ValuationModel,
+  modelName: string,
   lnBase: number,
   b1: TieredBonus,
   b2: TieredBonus,
@@ -480,6 +488,10 @@ function ttkFromBase(
     if (!c) continue
     const vn = v / 100
     z += c[0] + c[1] * vn + (c[2] || 0) * vn * vn + (c[3] || 0) * lnBase
+    if (e === 'Specialist' && P.specM) {
+      const sc = P.specM[modelName]
+      if (sc) z += sc[0] + sc[1] * vn
+    }
   }
 
   const [e1, v1, t1] = b1
@@ -572,7 +584,7 @@ export function valuateSubject(subject: ValuationSubject, model: ValuationModel)
 
   const lnBase = baseTtkLog(model, mo, damage, accuracy)
   const ttkWhiteboard = Math.exp(lnBase)
-  const ttk = ttkFromBase(model, lnBase, [e1, b1, t1], [e2, b2, t2])
+  const ttk = ttkFromBase(model, mo.name, lnBase, [e1, b1, t1], [e2, b2, t2])
   const ttkReductionPct = ttkWhiteboard > 0 ? (1 - ttk / ttkWhiteboard) * 100 : 0
   const ttkLogDelta = mo.ttkM ? Math.log(ttk) - Math.log(mo.ttkM) : 0
 

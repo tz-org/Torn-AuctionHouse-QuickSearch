@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import rawModel from '../../public/data/valuation-2026-11-18.214c1a00.json'
+import rawModel from '../../public/data/valuation-2026-11-18.74ab50d3.json'
 import { parseValuationModel, type ValuationModel } from './valuation'
 import { listBonusNames, listModelNames, valuateManualQuote, type ManualQuoteInput } from './manualQuote'
 import type { Listing } from './types'
@@ -108,13 +108,14 @@ describe('手动试算：与表格同一套算法', () => {
     expect(result.status).toBe('ok')
     if (result.status !== 'ok') return
 
+    const expected = goldenFixture.results[0]!
     const { median, p25, p75, ttk, ttkWhiteboard, panelPct } = result.valuation
-    expect(Math.abs(median - 151_367_581) / 151_367_581).toBeLessThan(1e-6)
-    expect(Math.abs(p25 - 137_207_919) / 137_207_919).toBeLessThan(1e-6)
-    expect(Math.abs(p75 - 165_017_803) / 165_017_803).toBeLessThan(1e-6)
-    expect(Math.abs(ttk - 38.126)).toBeLessThan(1e-3)
-    expect(Math.abs(ttkWhiteboard - 37.798)).toBeLessThan(1e-3)
-    expect(Math.abs(panelPct - 0.294)).toBeLessThan(1e-4)
+    expect(Math.abs(median - expected.median) / expected.median).toBeLessThan(1e-6)
+    expect(Math.abs(p25 - expected.p25) / expected.p25).toBeLessThan(1e-6)
+    expect(Math.abs(p75 - expected.p75) / expected.p75).toBeLessThan(1e-6)
+    expect(Math.abs(ttk - expected.ttk)).toBeLessThan(1e-3)
+    expect(Math.abs(ttkWhiteboard - expected.ttkBase)).toBeLessThan(1e-3)
+    expect(Math.abs(panelPct - expected.pctl)).toBeLessThan(1e-4)
   })
 
   it('46 条真实挂单改走手动试算，结果与金标准逐条一致', () => {
