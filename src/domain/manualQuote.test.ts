@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import rawModel from '../../public/data/valuation-2026-11-18.74ab50d3.json'
+import rawModel from '../../public/data/valuation-2026-11-18.cd227a12.json'
 import { parseValuationModel, type ValuationModel } from './valuation'
 import { listBonusNames, listModelNames, valuateManualQuote, type ManualQuoteInput } from './manualQuote'
 import type { Listing } from './types'
