@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import rawModel from '../../public/data/valuation-2026-11-18.74ab50d3.json'
+import rawModel from '../../public/data/valuation-2026-11-18.59b88dac.json'
 import { emptyCriteria, matches } from './filter'
 import { jumpTargetsOf } from './jump'
 import { listingsOfKind } from './kind'
@@ -240,7 +240,7 @@ describe('边界与特殊场景', () => {
     expect(res).not.toBeNull()
     expect(res!.primaryTier).toBe('Orange')
     expect(resReversed!.primaryTier).toBe('Orange')
-    expect(res!.median).toBeCloseTo(resReversed!.median, 6)
+    expect(Math.abs(res!.median - resReversed!.median) / res!.median).toBeLessThan(1e-12)
 
     // 第一条 Orange（Deadeye 65），第二条 Red（Powerful 45），应判定主特效为 Red
     const orangeRed = makeListing({

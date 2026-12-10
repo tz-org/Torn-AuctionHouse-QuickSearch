@@ -36,6 +36,11 @@ export interface EffectModelEntry {
   s1: number
   b2?: number
   s2?: number
+  sz?: number
+  sz2?: number
+  sz3?: number
+  vr?: QuantilePair | null
+  fa?: number
   p1: QuantilePair[]
   p2?: QuantilePair[]
 }
@@ -53,10 +58,13 @@ export interface RegressionCoef {
   time: number
   gu: number
   gh: QuantilePair[]
+  dualH?: QuantilePair[]
+  funcNoTtk?: boolean
   pctl: number
   pctl50: number
   pctl80: number
   pctl95: number
+  pdiff?: number
   orap: number
   redp: number
   redlift?: number
@@ -233,6 +241,11 @@ function isValidEffectModel(value: unknown): value is EffectModelEntry {
     isFiniteNumber(value.s1) &&
     isOptionalFiniteNumber(value.b2) &&
     isOptionalFiniteNumber(value.s2) &&
+    isOptionalFiniteNumber(value.sz) &&
+    isOptionalFiniteNumber(value.sz2) &&
+    isOptionalFiniteNumber(value.sz3) &&
+    (value.vr === undefined || value.vr === null || isQuantilePair(value.vr)) &&
+    isOptionalFiniteNumber(value.fa) &&
     isQuantileTable(value.p1, true) &&
     (value.p2 === undefined || isQuantileTable(value.p2, true))
   )
@@ -245,10 +258,13 @@ function isValidRegressionCoef(value: unknown): value is RegressionCoef {
     isFiniteNumber(value.time) &&
     isFiniteNumber(value.gu) &&
     isQuantileTable(value.gh, false) &&
+    (value.dualH === undefined || isQuantileTable(value.dualH, false)) &&
+    (value.funcNoTtk === undefined || typeof value.funcNoTtk === 'boolean') &&
     isFiniteNumber(value.pctl) &&
     isFiniteNumber(value.pctl50) &&
     isFiniteNumber(value.pctl80) &&
     isFiniteNumber(value.pctl95) &&
+    isOptionalFiniteNumber(value.pdiff) &&
     isFiniteNumber(value.orap) &&
     isFiniteNumber(value.redp) &&
     isOptionalFiniteNumber(value.redlift) &&
@@ -555,7 +571,10 @@ export function valuateSubject(subject: ValuationSubject, model: ValuationModel)
   const e2 = subject.bonuses[1]?.type ?? ''
   const b2 = subject.bonuses[1]?.value ?? 0
 
-  const pctl = clamp01((valPct(mo.dmP, damage) + valPct(mo.acP, accuracy)) / 2)
+  const dmP = valPct(mo.dmP, damage)
+  const acP = valPct(mo.acP, accuracy)
+  const pctl = clamp01((dmP + acP) / 2)
+  const pdiff = acP - dmP
 
   const t1 = tierOf(model, e1, b1)
   const t2 = tierOf(model, e2, b2)
@@ -581,6 +600,12 @@ export function valuateSubject(subject: ValuationSubject, model: ValuationModel)
   const func2 = eff2?.cls === 'func'
   const q1 = eff1 ? valPct(eff1.p1, b1) : 0
   const q2 = eff2 ? valPct(eff2.p2 ?? eff2.p1, b2) : 0
+  const funcZ = (ef: EffectModelEntry | undefined, v: number): number => {
+    if (!ef?.vr || ef.vr[1] <= ef.vr[0]) return 0
+    return Math.min(1.5, Math.max(0, (v - ef.vr[0]) / (ef.vr[1] - ef.vr[0])))
+  }
+  const z1 = func1 ? funcZ(eff1, b1) : 0
+  const z2 = func2 ? funcZ(eff2, b2) : 0
 
   const lnBase = baseTtkLog(model, mo, damage, accuracy)
   const ttkWhiteboard = Math.exp(lnBase)
@@ -589,14 +614,27 @@ export function valuateSubject(subject: ValuationSubject, model: ValuationModel)
   const ttkLogDelta = mo.ttkM ? Math.log(ttk) - Math.log(mo.ttkM) : 0
 
   const { coef } = model
+  const isDual = Boolean(e1 && e2)
+  const hasOut = Boolean((e1 && !func1) || (e2 && !func2) || (!e1 && !e2))
+  const funcNoTtk = Boolean(coef.funcNoTtk)
 
-  let tt = (coef.gu || 0) * ttkLogDelta
-  for (const [k, v] of coef.gh) {
-    tt += v * Math.max(0, -(ttkLogDelta + k))
-  }
-  tt += (mo.u || 0) * ttkLogDelta
-  for (const [k, v] of mo.h) {
-    tt += v * Math.max(0, -(ttkLogDelta + k))
+  let tt = 0
+  if (!funcNoTtk || hasOut) {
+    tt = (coef.gu || 0) * ttkLogDelta
+    for (const [k, v] of coef.gh) {
+      if (funcNoTtk && k >= 0.35 && !isDual) continue
+      tt += v * Math.max(0, -(ttkLogDelta + k))
+    }
+    if (isDual && coef.dualH) {
+      for (const [k, v] of coef.dualH) {
+        tt += v * Math.max(0, -(ttkLogDelta + k))
+      }
+    }
+    tt += (mo.u || 0) * ttkLogDelta
+    for (const [k, v] of mo.h) {
+      if (funcNoTtk && k >= 0.35 && !isDual) continue
+      tt += v * Math.max(0, -(ttkLogDelta + k))
+    }
   }
 
   let lp =
@@ -608,9 +646,22 @@ export function valuateSubject(subject: ValuationSubject, model: ValuationModel)
     coef.pctl50 * Math.max(0, pctl - 0.5) +
     coef.pctl80 * Math.max(0, pctl - 0.8) +
     coef.pctl95 * Math.max(0, pctl - 0.95) +
+    ((coef.pdiff || 0) + (eff1?.fa || 0) + (eff2?.fa || 0)) * pdiff +
     coef.time * model.weeks +
-    (eff1 ? eff1.b1 + eff1.s1 * q1 : 0) +
-    (eff2 ? (eff2.b2 ?? eff2.b1) + (eff2.s2 ?? eff2.s1) * q2 : 0) +
+    (eff1
+      ? eff1.b1 +
+        eff1.s1 * q1 +
+        (eff1.sz || 0) * z1 +
+        (eff1.sz2 || 0) * z1 * z1 +
+        (eff1.sz3 || 0) * Math.max(0, z1 - 0.5) * Math.max(0, z1 - 0.5)
+      : 0) +
+    (eff2
+      ? (eff2.b2 ?? eff2.b1) +
+        (eff2.s2 ?? eff2.s1) * q2 +
+        (eff2.sz || 0) * z2 +
+        (eff2.sz2 || 0) * z2 * z2 +
+        (eff2.sz3 || 0) * Math.max(0, z2 - 0.5) * Math.max(0, z2 - 0.5)
+      : 0) +
     (func1
       ? coef.v1p50 * Math.max(0, q1 - 0.5) + coef.v1p80 * Math.max(0, q1 - 0.8) + coef.v1p95 * Math.max(0, q1 - 0.95)
       : 0) +

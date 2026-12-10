@@ -40,6 +40,11 @@ function stripEffect(raw) {
   // 仅当次特效参数与主特效不同才写入，保持体积最小且无损。
   if (raw.b2 !== undefined && raw.b2 !== raw.b1) entry.b2 = raw.b2
   if (raw.s2 !== undefined && raw.s2 !== raw.s1) entry.s2 = raw.s2
+  if (raw.sz !== undefined && raw.sz !== 0) entry.sz = raw.sz
+  if (raw.sz2 !== undefined && raw.sz2 !== 0) entry.sz2 = raw.sz2
+  if (raw.sz3 !== undefined && raw.sz3 !== 0) entry.sz3 = raw.sz3
+  if (raw.vr !== undefined && raw.vr !== null) entry.vr = raw.vr
+  if (raw.fa !== undefined && raw.fa !== 0) entry.fa = raw.fa
   if (raw.p2 !== undefined && JSON.stringify(raw.p2) !== JSON.stringify(raw.p1)) {
     entry.p2 = raw.p2
   }
