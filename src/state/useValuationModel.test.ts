@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import validPayload from '../../public/data/valuation-2026-11-18.cd227a12.json'
+import validPayload from '../../public/data/valuation-2026-11-18.59b88dac.json'
 import { ValuationModelError, type ValuationModelLoader } from '../api/valuationModel'
 import { parseValuationModel, type ValuationModel } from '../domain/valuation'
 import { useValuationModel } from './useValuationModel'
