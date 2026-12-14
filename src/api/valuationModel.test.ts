@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import validPayload from '../../public/data/valuation-2026-11-18.7412b916.json'
+import validPayload from '../../public/data/valuation-2026-11-18.2ccb5eea.json'
 import validManifest from '../../public/data/valuation-manifest.json'
 import {
   ValuationModelError,
